@@ -17,7 +17,10 @@ const Player = (() => {
     wm.setAttribute('aria-hidden', 'true');
     const text = [mark.name, mark.phone].filter(Boolean).join(' - ');
     wm.textContent = text;
-    root.append(wm);
+    const tile = el('div', 'pl-tile');
+    tile.setAttribute('aria-hidden', 'true');
+    for (let i = 0; i < 12; i++) tile.append(el('span', '', text));
+    root.append(tile, wm);
     let timer = 0, checkTimer = 0, blocked = false;
     const move = () => {
       const w = root.clientWidth, h = root.clientHeight;
@@ -30,10 +33,14 @@ const Player = (() => {
     const check = () => {
       if (!root.isConnected) { clearTimeout(timer); clearInterval(checkTimer); watch.disconnect(); return; }
       if (blocked || !onTamper) return;
-      const style = getComputedStyle(wm), r = wm.getBoundingClientRect(), host = root.getBoundingClientRect();
+      const host = root.getBoundingClientRect();
+      if (document.hidden || host.width < 60 || host.height < 40) return;
+      const style = getComputedStyle(wm), r = wm.getBoundingClientRect();
       let hidden = false;
       for (let n = wm; n && n !== root.parentElement; n = n.parentElement) { const s = getComputedStyle(n); if (s.display === 'none' || s.visibility !== 'visible' || Number(s.opacity) < 0.15) hidden = true; }
-      const bad = hidden || wm.parentNode !== root || wm.textContent !== text || wm.className !== 'pl-mark' || style.clipPath !== 'none' || r.width < 8 || r.height < 8 || r.right <= host.left || r.left >= host.right || r.bottom <= host.top || r.top >= host.bottom;
+      const ts = getComputedStyle(tile);
+      const tileBad = tile.parentNode !== root || tile.className !== 'pl-tile' || tile.children.length !== 12 || [...tile.children].some(n => n.textContent !== text) || ts.display === 'none' || ts.visibility !== 'visible' || Number(ts.opacity) < 0.04;
+      const bad = hidden || tileBad || wm.parentNode !== root || wm.textContent !== text || wm.className !== 'pl-mark' || style.clipPath !== 'none' || r.width < 8 || r.height < 8 || r.right <= host.left || r.left >= host.right || r.bottom <= host.top || r.top >= host.bottom;
       if (bad) { blocked = true; clearTimeout(timer); onTamper(); }
     };
     const watch = new MutationObserver(check);
@@ -97,7 +104,17 @@ const Player = (() => {
     const SPEEDS = [0.75, 1, 1.25, 1.5, 1.75, 2];
     let locked = false;
     let hideTimer = 0, lastSave = 0, retried = 0, endReported = false, resumeAt = Number(opt.resume) || 0;
-    const showBar = () => { root.classList.add('ui'); clearTimeout(hideTimer); if (!v.paused) hideTimer = setTimeout(() => root.classList.remove('ui'), 2600); };
+    const showBar = () => { root.classList.add('ui'); };
+    let seen = 0, lastT = 0, watchedSent = false;
+    const track = () => {
+      const t = v.currentTime, d = v.duration;
+      const step = t - lastT;
+      lastT = t;
+      if (v.paused || !Number.isFinite(d) || d <= 0 || step <= 0 || step > 1.5 * Math.max(1, v.playbackRate)) return;
+      seen += step;
+      if (!watchedSent && opt.onWatched && seen / d >= 0.45) { watchedSent = true; opt.onWatched(Math.min(seen / d, 1)); }
+    };
+    v.addEventListener('seeking', () => { lastT = v.currentTime; });
     const flashMsg = t => { flash.textContent = t; flash.classList.remove('on'); void flash.offsetWidth; flash.classList.add('on'); };
     const setIcon = (b, name) => b.querySelector('use').setAttribute('href', '#' + name);
     const beat = name => { setIcon(pulse, name); pulse.classList.remove('on'); void pulse.offsetWidth; pulse.classList.add('on'); };
@@ -120,6 +137,7 @@ const Player = (() => {
     v.addEventListener('loadedmetadata', () => { if (resumeAt > 5 && resumeAt < v.duration - 5) { v.currentTime = resumeAt; flashMsg('كمّلنا من ' + clock(resumeAt)); } resumeAt = 0; draw(); });
     v.addEventListener('timeupdate', () => {
       draw();
+      track();
       if (Date.now() - lastSave > 5000 && opt.onProgress) { lastSave = Date.now(); opt.onProgress(v.currentTime, v.duration); }
       if (!endReported && v.duration && v.currentTime / v.duration >= 0.9) { endReported = true; if (opt.onEnd) opt.onEnd(); }
     });
@@ -147,13 +165,13 @@ const Player = (() => {
     play.addEventListener('click', toggle);
     back.addEventListener('click', () => jump(-10));
     fwd.addEventListener('click', () => jump(10));
-    shade.addEventListener('click', () => { if (matchMedia('(pointer:coarse)').matches) { if (root.classList.contains('ui') && !v.paused) root.classList.remove('ui'); else showBar(); return; } toggle(); });
+    shade.addEventListener('click', toggle);
     let tapAt = 0, tapSide = '';
     [[tapL, -10, 'l'], [tapR, 10, 'r']].forEach(([zone, s, side]) => zone.addEventListener('click', e => {
       const now = Date.now();
       if (now - tapAt < 320 && tapSide === side) { jump(s); tapAt = 0; e.stopPropagation(); return; }
       tapAt = now; tapSide = side;
-      setTimeout(() => { if (tapAt === now) { if (matchMedia('(pointer:coarse)').matches) { if (root.classList.contains('ui') && !v.paused) root.classList.remove('ui'); else showBar(); } else toggle(); } }, 330);
+      setTimeout(() => { if (tapAt === now) toggle(); }, 330);
     }));
     range.addEventListener('input', () => { if (v.duration) { v.currentTime = Number(range.value) / 1000 * v.duration; draw(); } });
     mute.addEventListener('click', () => { v.muted = !v.muted; flashMsg(v.muted ? 'الصوت مكتوم' : 'الصوت ' + Math.round(v.volume * 100) + '%'); });
@@ -184,7 +202,6 @@ const Player = (() => {
     const onFs = () => { const on = fsEl() === root || root.classList.contains('pseudo-full'); setIcon(full, on ? 'shrink' : 'expand'); full.setAttribute('aria-label', on ? 'الخروج من ملء الشاشة' : 'ملء الشاشة'); };
     document.addEventListener('fullscreenchange', onFs);
     document.addEventListener('webkitfullscreenchange', onFs);
-    root.addEventListener('mousemove', showBar);
     root.addEventListener('pointerdown', e => { if (!e.target.closest('button,input')) root.focus({ preventScroll: true }); });
     const typing = t => t instanceof Element && (t.isContentEditable || t.matches('textarea,select,input:not([type=range]):not([type=checkbox]):not([type=radio]):not([type=button])'));
     const onKey = e => {
@@ -300,7 +317,7 @@ const Player = (() => {
       if (mark) {
         ctx.save();
         ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-        ctx.globalAlpha = 0.11; ctx.fillStyle = '#1167B1'; ctx.font = '600 ' + Math.round(16 * scale) + 'px "IBM Plex Sans Arabic", sans-serif'; ctx.textAlign = 'center';
+        ctx.globalAlpha = 0.11; ctx.fillStyle = '#1167B1'; ctx.font = '600 ' + Math.round(16 * scale) + 'px "Zain", sans-serif'; ctx.textAlign = 'center';
         ctx.translate(vp.width / 2, vp.height / 2); ctx.rotate(-Math.PI / 6);
         for (let y = -vp.height; y < vp.height; y += 150 * scale) for (let x = -vp.width; x < vp.width; x += 320 * scale) ctx.fillText(mark, x, y);
         ctx.restore();

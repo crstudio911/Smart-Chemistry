@@ -9,3 +9,9 @@
 .lab-soon p{color:var(--mist);margin:0 0 8px}
 .lab-soon .btn{background:var(--cyan);color:var(--navy);border-radius:6px}
 @media(max-width:860px){.lab-soon{min-height:calc(100dvh - 64px)}.lab-soon h2{font-size:28px}}
+.lab-soon{place-items:center end;padding-inline:clamp(20px,5vw,64px)}
+.lab-soon-image{filter:none;transform:none;object-position:70% 22%}
+.lab-soon::after{background:linear-gradient(90deg,color-mix(in srgb,var(--navy) 92%,transparent) 0%,color-mix(in srgb,var(--navy) 55%,transparent) 36%,transparent 66%)}
+.lab-soon-card{box-shadow:0 30px 80px -30px rgba(33,212,253,.45)}
+.lab-teacher{display:inline-flex;align-items:center;gap:8px;font-size:14px;color:var(--mist);padding:4px 12px;border-radius:99px;border:1px solid color-mix(in srgb,var(--cyan) 30%,transparent);background:color-mix(in srgb,var(--navy) 60%,transparent)}
+@media(max-width:860px){.lab-soon{place-items:end center;padding-bottom:28px}.lab-soon-image{object-position:58% 18%}.lab-soon::after{background:linear-gradient(180deg,transparent 20%,color-mix(in srgb,var(--navy) 55%,transparent) 50%,color-mix(in srgb,var(--navy) 94%,transparent) 78%)}}

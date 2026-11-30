@@ -1,14 +1,11 @@
 (() => {
   const $ = s => document.querySelector(s);
-  const NS = 'http://www.w3.org/2000/svg';
-  const svg = name => { const s = document.createElementNS(NS, 'svg'); s.setAttribute('class', 'icon'); s.setAttribute('aria-hidden', 'true'); const u = document.createElementNS(NS, 'use'); u.setAttribute('href', '#' + name); s.append(u); return s; };
   const page = document.body.dataset.page;
   function phoneRow(p, text) {
     const row = document.createElement('div'); row.className = 'contact-row';
     const num = document.createElement('b'); num.dir = 'ltr'; num.textContent = p;
     const wa = document.createElement('a'); wa.className = 'btn primary small'; wa.href = Rules.whatsapp(p, text); wa.target = '_blank'; wa.rel = 'noopener noreferrer'; wa.append(Social.icon('whatsapp'), 'واتساب');
-    const call = document.createElement('a'); call.className = 'btn outline small'; call.href = 'tel:' + p; call.append(svg('phone'), 'اتصال');
-    row.append(num, wa, call);
+    row.append(num, wa);
     return row;
   }
   Site.load().then(r => {

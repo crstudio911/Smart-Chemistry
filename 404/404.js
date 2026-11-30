@@ -36,6 +36,7 @@
   if (page === 'blocked') {
     const reasons = { devtools: 'محاولة فتح أدوات المطور', source: 'محاولة عرض كود الصفحة', server: 'طلبات مشبوهة اترصدت على الخادم', attack: 'طلبات مشبوهة اترصدت على الخادم', tamper: 'محاولة تعديل الصفحة' };
     const pad = n => String(n).padStart(2, '0');
+    const fallback = () => { const a = document.createElement('a'); a.className = 'btn primary full support-btn'; a.href = new URL('info/contact.html', BASE).href; a.append(Social.icon('whatsapp'), 'تواصل مع دعم المنصة'); return a; };
     let info = null, timer = 0, checking = false;
     const draw = () => {
       if (!info) { $('#countdown').hidden = true; return; }
@@ -49,15 +50,18 @@
       info = await DB.get('kv', 'blocked');
       if (info) info.until = Number(info.until) || Number(info.at) + 86400000;
       $('#reason').textContent = 'السبب: ' + (reasons[info && info.reason] || reasons.tamper) + '.';
-      Support.fill($('#support'), supportText.blocked, info && info.support).catch(() => {});
+      Support.fill($('#support'), supportText.blocked, info && info.support).then(() => { const box = $('#support'); if (box && box.hidden) { box.replaceChildren(fallback()); box.hidden = false; } }).catch(() => {});
       draw();
     };
+    const lift = async () => { clearInterval(timer); await DB.del('kv', 'blocked'); say('تم رفع الإيقاف. جاري رجوعك للمنصة…', 'success'); setTimeout(() => location.replace(home), 900); };
     const check = async manual => {
       if (checking) return;
       checking = true;
-      const r = await App.api('site');
+      const local = await DB.get('kv', 'blocked');
+      let r = await App.api('status');
+      if (r.ok && local && !local.server && Number(local.until) > Date.now()) r = await App.api('flag', { reason: ['devtools', 'source', 'tamper'].includes(local.reason) ? local.reason : 'tamper' });
       checking = false;
-      if (r.ok) { clearInterval(timer); await DB.del('kv', 'blocked'); say('تم رفع الإيقاف. جاري رجوعك للمنصة…', 'success'); setTimeout(() => location.replace(home), 900); return; }
+      if (r.ok) { await lift(); return; }
       if (r.code === 'blocked') { await show(); if (manual) say('الإيقاف لسه ساري. استنى لحد ما العداد يخلص أو تواصل مع دعم المنصة.', 'error'); return; }
       if (manual) say(App.message(r.code), 'info');
     };
@@ -80,7 +84,7 @@
     let real = null, busy = false;
     const draw = () => {
       $('#device-time').textContent = time(Date.now());
-      $('#real-time').textContent = real ? time(Date.now() + real.offset, real.tz) : '—';
+      $('#real-time').textContent = real ? time(Date.now() + real.offset) : '—';
     };
     const fresh = () => {
       const u = new URL(location.href);
@@ -97,12 +101,12 @@
       busy = false;
       if (!r.ok || typeof r.now !== 'number') { if (manual) say(App.message(r.code)); return; }
       const now = r.now + (t1 - t0) / 2;
-      real = { offset: now - t1, tz: r.tz || undefined };
+      real = { offset: now - t1 };
       draw();
-      const result = Rules.clock(now, t1, r.tz);
+      const result = Rules.clock(now, t1);
       await DB.put('kv', { at: t1, ok: result.ok, reason: result.reason }, 'time');
       if (result.ok) { say('الوقت مظبوط دلوقتي. جاري رجوعك…', 'success'); setTimeout(leave, 900); return; }
-      $('#detail').textContent = result.reason === 'clock' ? `ساعة جهازك متأخرة أو متقدمة حوالي ${result.skew} دقيقة.` : `المنطقة الزمنية على جهازك مختلفة عن منطقتك بحوالي ${Math.round(result.zone / 60)} ساعة.`;
+      $('#detail').textContent = `ساعة جهازك ${now > t1 ? 'متأخرة' : 'متقدمة'} حوالي ${result.skew} دقيقة عن الوقت الحقيقي.`;
       if (manual && Date.now() - reloaded > 15000) { say('بنعيد قراءة وقت جهازك…', 'info'); setTimeout(fresh, 400); return; }
       if (manual) say('لسه الوقت مش مظبوط. فعّل «ضبط الوقت والمنطقة تلقائيًا» من إعدادات جهازك.', 'info');
     };

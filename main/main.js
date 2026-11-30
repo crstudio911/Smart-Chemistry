@@ -69,7 +69,7 @@ function showUser(data) {
   user = data;
   $('#user-name').textContent = user.name;
   $('#user-grade').textContent = user.grade;
-  const photo = user.photo && /^https:\/\/i\.ibb\.co\//.test(user.photo) ? user.photo : '';
+  const photo = typeof user.photoUrl === 'string' && /^https:\/\//.test(user.photoUrl) ? user.photoUrl : user.photo && /^https:\/\/i\.ibb\.co\//.test(user.photo) ? user.photo : '';
   const letter = Array.from(String(user.name || '').trim())[0] || 'S';
   for (const id of ['#user-initials', '#profile-placeholder']) { const n = $(id); if (n) { n.textContent = letter; n.hidden = false; } }
   const shown = (img, ok) => { img.hidden = !ok; if (img.id === 'profile-photo' && $('#profile-placeholder')) $('#profile-placeholder').hidden = ok; };
@@ -186,7 +186,8 @@ function renderHome() {
 }
 function cover(c, cls) {
   const box = el('div', cls);
-  if (c.image && /^https:\/\/i\.ibb\.co\//.test(c.image)) { const img = el('img'); img.src = c.image; img.alt = ''; img.loading = 'lazy'; img.onerror = () => { img.remove(); box.append(svg('book')); }; box.append(img); }
+  const src = typeof c.imageUrl === 'string' && /^https:\/\//.test(c.imageUrl) ? c.imageUrl : c.image && /^https:\/\/i\.ibb\.co\//.test(c.image) ? c.image : '';
+  if (src) { const img = el('img'); img.src = src; img.alt = ''; img.loading = 'lazy'; img.decoding = 'async'; img.onerror = () => { img.remove(); box.append(svg('book')); }; box.append(img); }
   else box.append(svg('book'));
   return box;
 }
@@ -313,7 +314,9 @@ function renderItems() {
     const a = el('a', 'item-link'); a.href = lectureHref(c, l, x);
     if (x.id === it.id) a.setAttribute('aria-current', 'true');
     const n = el('span', 'lecture-num', String(i + 1).padStart(2, '0')); n.dir = 'ltr';
-    a.append(n, svg(kindIcon(x.kind)), el('span', '', x.title));
+    const name = el('span', 'item-name', x.title);
+    a.append(n, svg(kindIcon(x.kind)), name);
+    if (x.views) { const left = Math.max(x.views - (x.used || 0), 0); const v = el('small', 'views-left' + (left ? '' : ' none'), left ? `باقي ${left} من ${x.views} مشاهدات` : 'خلصت المشاهدات'); name.append(v); }
     const tick = el('button', 'icon-btn'); tick.type = 'button'; const on = done.has(itemKey(l, x)); tick.setAttribute('aria-pressed', String(on)); tick.setAttribute('aria-label', on ? 'إلغاء «خلصته»' : 'علّمه خلصته'); tick.append(svg('check'));
     tick.addEventListener('click', () => setItem(l, x, !done.has(itemKey(l, x))));
     li.append(a, tick);
@@ -352,10 +355,14 @@ async function renderLecture(courseId, lectureId, itemId) {
     return;
   }
   stage.replaceChildren(el('p', 'loading-line', it.kind === 'video' ? 'جاري تجهيز الفيديو…' : 'جاري فتح الملف…'));
-  const ask = mode => App.api('open', { token, lecture: l.id, item: it.id, mode });
+  let session = '';
+  const ask = mode => App.api('open', session ? { token, lecture: l.id, item: it.id, mode, session } : { token, lecture: l.id, item: it.id, mode });
   const r = await ask(it.kind === 'video' ? 'stream' : 'view');
   if (viewKey !== key) return;
+  const count = x => { if (typeof x.views === 'number' && it.views) { it.used = Math.min(x.used || 0, it.views); renderItems(); } };
+  if (r.code === 'views_done') { it.used = it.views || it.used; renderItems(); }
   if (!r.ok || !r.url) { if (expired(r.code)) return; viewKey = ''; stage.replaceChildren(); feedback(box, App.message(r.code)); return; }
+  if (r.session) { session = r.session; count(r); feedback(box, `الفيديو ده ليه ${r.views} مشاهدات. المشاهدة بتتحسب لما تتفرج على 45% منه، وفاضلك ${Math.max(r.views - r.used, 0)}.`, 'info'); }
   if (!Player) return;
   const posKey = 'pos:' + owner + '|' + it.id;
   if (it.kind === 'video') {
@@ -364,7 +371,8 @@ async function renderLecture(courseId, lectureId, itemId) {
       url: r.url, mark: r.mark, resume: saved && typeof saved.t === 'number' ? saved.t : 0,
       onProgress: (t, d) => { if (Number.isFinite(t)) DB.put('kv', { t: d && t > d - 8 ? 0 : t, at: Date.now() }, posKey); },
       onEnd: () => { if (!done.has(itemKey(l, it))) setItem(l, it, true); },
-      refresh: async () => { const x = await ask('stream'); return x.ok ? x.url : ''; }
+      refresh: async () => { const x = await ask('stream'); return x.ok ? x.url : ''; },
+      onWatched: session ? async share => { const x = await App.api('watched', { token, session, share }); if (x.ok) { count(x); feedback(box, x.used >= x.views ? 'دي كانت آخر مشاهدة مسموحة للفيديو ده.' : `اتحسبت مشاهدة. فاضلك ${x.views - x.used} من ${x.views}.`, 'info'); } } : null
     });
   } else {
     Player.pdf(stage, { url: r.url, mark: r.mark, tab: async () => { const x = await ask('tab'); if (!x.ok) feedback(box, App.message(x.code)); return x.ok ? x.url : ''; } });

@@ -1,5 +1,5 @@
 self.SC_FILES = {
- "version": "21",
+ "version": "22",
  "files": [
   "404/404.css",
   "404/404.html",
@@ -12,6 +12,7 @@ self.SC_FILES = {
   "img/lab.jpg",
   "img/laboratory.jpg",
   "img/logo.png",
+  "img/teacher.jpg",
   "index.html",
   "info/about.html",
   "info/contact.html",

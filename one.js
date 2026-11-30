@@ -117,6 +117,7 @@ const App = (() => {
     code_used: 'الكود ده اتستخدم قبل كده.',
     code_mine: 'أنت استخدمت الكود ده قبل كده.',
     redeem_locked: 'محاولات كتير غلط. استنى ساعة وجرّب تاني.',
+    views_done: 'خلصت عدد مرات المشاهدة المسموحة للفيديو ده. لو محتاج مشاهدة زيادة تواصل مع دعم المنصة.',
     quiz_done: 'أنت سلّمت ده قبل كده.',
     quiz_left: 'خرجت من الامتحان، فاتقفل على إجاباتك.',
     quiz_soon: 'لسه متفتحش.',
@@ -164,7 +165,7 @@ const App = (() => {
     let data;
     try { data = await res.json(); } catch { return { ok: false, code: 'server' }; }
     if (!data || typeof data.ok !== 'boolean') return { ok: false, code: 'server' };
-    if (data.code === 'blocked') Guard.block(data.reason || 'server', data.until, data.support);
+    if (data.code === 'blocked') Guard.block(data.reason || 'server', data.until, data.support, true);
     else if (data.code === 'maintenance') Guard.go('update.html');
     return data;
   }
@@ -229,21 +230,9 @@ const Rules = Object.freeze({
   },
   minBirth: '2007-01-01',
   today: () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); },
-  clock: (serverNow, deviceNow, tz) => {
+  clock: (serverNow, deviceNow) => {
     const skew = Math.round(Math.abs(deviceNow - serverNow) / 60000);
-    if (skew > 10) return { ok: false, reason: 'clock', skew, zone: 0 };
-    let zone = 0;
-    try {
-      if (tz) {
-        const parts = new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(serverNow));
-        const real = Number(parts.find(p => p.type === 'hour').value) * 60 + Number(parts.find(p => p.type === 'minute').value);
-        const d = new Date(deviceNow);
-        const local = d.getHours() * 60 + d.getMinutes();
-        const diff = Math.abs(real - local) % 1440;
-        zone = Math.min(diff, 1440 - diff);
-      }
-    } catch { zone = 0; }
-    return zone > 90 ? { ok: false, reason: 'zone', skew, zone } : { ok: true, reason: '', skew, zone };
+    return skew > 10 ? { ok: false, reason: 'clock', skew } : { ok: true, reason: '', skew };
   },
   whatsapp: (phone, text) => 'https://wa.me/20' + String(phone).slice(1) + (text ? '?text=' + encodeURIComponent(text) : ''),
   cleanName: v => v.trim().replace(/\s+/g, ' '),
@@ -272,9 +261,9 @@ const Guard = (() => {
     leaving = true;
     location.replace(new URL('404/' + page + (back ? '?back=' + encodeURIComponent(here()) : ''), BASE));
   }
-  async function block(reason, until, support) {
+  async function block(reason, until, support, server) {
     const end = Number(until) > Date.now() ? Number(until) : Date.now() + 86400000;
-    await DB.put('kv', { at: Date.now(), until: end, reason: String(reason || 'tamper'), support: Array.isArray(support) ? support.filter(Rules.phone) : [] }, 'blocked');
+    await DB.put('kv', { at: Date.now(), until: end, reason: String(reason || 'tamper'), support: Array.isArray(support) ? support.filter(Rules.phone) : [], server: !!server }, 'blocked');
     if (secured) document.dispatchEvent(new CustomEvent('guard:blocked'));
     else go('secured.html', false);
   }
@@ -292,32 +281,44 @@ const Guard = (() => {
     await DB.del('kv', 'blocked');
     return null;
   }
+  async function sample() {
+    const t0 = Date.now();
+    const r = await App.api('time');
+    const t1 = Date.now();
+    if (!r.ok || typeof r.now !== 'number' || t1 - t0 > 8000) return null;
+    return Rules.clock(r.now + (t1 - t0) / 2, t1);
+  }
   async function checkTime() {
     const last = await DB.get('kv', 'time');
     const age = last ? Date.now() - last.at : -1;
     if (last && last.ok && age >= 0 && age < 1800000) return;
-    const t0 = Date.now();
-    const r = await App.api('time');
-    const t1 = Date.now();
-    if (!r.ok || typeof r.now !== 'number') return;
-    const result = Rules.clock(r.now + (t1 - t0) / 2, t1, r.tz);
-    await DB.put('kv', { at: t1, ok: result.ok, reason: result.reason }, 'time');
+    let result = await sample();
+    if (!result) return;
+    if (!result.ok) { const again = await sample(); if (!again) return; result = again; }
+    await DB.put('kv', { at: Date.now(), ok: result.ok, reason: result.reason }, 'time');
     if (!result.ok) go('time.html');
   }
+  const editable = t => t instanceof Element && !!t.closest('input,textarea,select,[contenteditable="true"]');
   const paused = () => { const t = performance.now(); debugger; return performance.now() - t > 150; };
+  let hits = 0;
   function watch() {
-    if (document.visibilityState !== 'visible') return;
-    if (paused() && paused()) report('devtools');
+    if (document.visibilityState !== 'visible' || leaving) return;
+    const open = paused() && paused();
+    hits = open ? hits + 1 : 0;
+    if (hits >= 2) { hits = 0; report('devtools'); }
   }
   document.addEventListener('keydown', e => {
     const mod = e.ctrlKey || e.metaKey;
-    const devtools = e.key === 'F12' || (mod && (e.shiftKey || e.altKey) && ['KeyI', 'KeyJ', 'KeyC', 'KeyK'].includes(e.code));
-    const source = mod && e.code === 'KeyU';
+    const devtools = e.key === 'F12' || (mod && (e.shiftKey || e.altKey) && ['KeyI', 'KeyJ', 'KeyC', 'KeyK', 'KeyM'].includes(e.code));
+    const source = mod && !e.shiftKey && ['KeyU', 'KeyS', 'KeyP'].includes(e.code);
     if (!devtools && !source) return;
     e.preventDefault();
     e.stopPropagation();
   }, true);
-  setInterval(watch, 1500);
+  document.addEventListener('contextmenu', e => { if (!editable(e.target)) e.preventDefault(); }, true);
+  document.addEventListener('dragstart', e => { if (e.target instanceof Element && e.target.closest('img,video,canvas,a')) e.preventDefault(); }, true);
+  window.addEventListener('beforeprint', () => { document.documentElement.classList.add('no-print'); });
+  setInterval(watch, 2000);
   if (!off) {
     window.addEventListener('offline', async () => { if (!await connected()) go('dis.html'); });
     window.addEventListener('error', async e => {
@@ -334,12 +335,56 @@ const Guard = (() => {
     if (!navigator.onLine && !await connected()) { go('dis.html'); return; }
     Site.load().then(r => { if (r && r.settings && r.settings.maintenance) go('update.html'); });
     checkTime();
+    Help.start();
   });
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
     navigator.serviceWorker.register(new URL('sw.js', BASE), { scope: BASE.pathname }).catch(() => {});
     if (navigator.storage && navigator.storage.persist) navigator.storage.persisted().then(p => p || navigator.storage.persist()).catch(() => {});
   }
   return { go, block, report, active, checkTime, connected };
+})();
+const Help = (() => {
+  const NS = 'http://www.w3.org/2000/svg';
+  const draw = d => { const s = document.createElementNS(NS, 'svg'); s.setAttribute('class', 'icon'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); s.setAttribute('fill', 'none'); s.setAttribute('stroke', 'currentColor'); s.setAttribute('stroke-width', '2'); s.setAttribute('stroke-linecap', 'round'); s.setAttribute('stroke-linejoin', 'round'); d.split('|').forEach(x => { const p = document.createElementNS(NS, 'path'); p.setAttribute('d', x); s.append(p); }); return s; };
+  const ICON = { help: 'M3 18v-6a9 9 0 0 1 18 0v6|M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z', close: 'M18 6 6 18|M6 6l12 12' };
+  const TEXT = 'السلام عليكم، محتاج مساعدة من دعم منصة Smart Chemistry.';
+  function mount(list) {
+    if (!list.length || document.querySelector('.sc-help')) return;
+    const wrap = document.createElement('div'); wrap.className = 'sc-help';
+    const fab = document.createElement('button'); fab.type = 'button'; fab.className = 'sc-help-fab'; fab.setAttribute('aria-expanded', 'false'); fab.setAttribute('aria-controls', 'sc-help-panel'); fab.setAttribute('aria-label', 'الدعم عبر واتساب');
+    const label = document.createElement('span'); label.className = 'sc-help-label'; label.textContent = 'الدعم';
+    fab.append(Social.icon('whatsapp'), label);
+    const panel = document.createElement('div'); panel.className = 'sc-help-panel'; panel.id = 'sc-help-panel'; panel.hidden = true; panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', 'دعم المنصة');
+    const head = document.createElement('div'); head.className = 'sc-help-head';
+    const title = document.createElement('strong'); title.textContent = 'دعم المنصة';
+    const sub = document.createElement('small'); sub.textContent = 'لأي مشكلة في الحساب أو الدخول أو المحتوى أو الدفع.';
+    const close = document.createElement('button'); close.type = 'button'; close.className = 'sc-help-close'; close.setAttribute('aria-label', 'إغلاق'); close.append(draw(ICON.close));
+    const txt = document.createElement('div'); txt.append(title, sub);
+    head.append(draw(ICON.help), txt, close);
+    const rows = list.map((p, i) => {
+      const row = document.createElement('div'); row.className = 'sc-help-row' + (i ? '' : ' main');
+      const info = document.createElement('div');
+      const tag = document.createElement('small'); tag.textContent = i ? 'رقم إضافي' : 'الرقم الأساسي';
+      const num = document.createElement('b'); num.dir = 'ltr'; num.textContent = p;
+      info.append(tag, num);
+      const wa = document.createElement('a'); wa.className = 'sc-help-wa'; wa.href = Rules.whatsapp(p, TEXT); wa.target = '_blank'; wa.rel = 'noopener noreferrer'; wa.setAttribute('aria-label', 'واتساب ' + p); wa.append(Social.icon('whatsapp'));
+      row.append(info, wa);
+      return row;
+    });
+    panel.append(head, ...rows);
+    wrap.append(panel, fab);
+    document.body.append(wrap);
+    const toggle = open => { panel.hidden = !open; fab.setAttribute('aria-expanded', String(open)); wrap.classList.toggle('open', open); if (open) close.focus({ preventScroll: true }); };
+    fab.addEventListener('click', () => toggle(panel.hidden));
+    close.addEventListener('click', () => { toggle(false); fab.focus({ preventScroll: true }); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && !panel.hidden) toggle(false); });
+    document.addEventListener('click', e => { if (!panel.hidden && !wrap.contains(e.target)) toggle(false); });
+  }
+  function start() {
+    if (document.documentElement.dataset.help === 'off' || !document.body) return;
+    Support.phones().then(mount).catch(() => {});
+  }
+  return { start, mount };
 })();
 const Support = (() => {
   async function phones(extra) {
