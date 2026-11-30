@@ -51,6 +51,7 @@ loginForm.addEventListener('submit', async e => {
   busy(btn, false);
   if (r.ok && r.token) { await App.setToken(r.token); alertBox(box, 'تم تسجيل الدخول بنجاح. جاري فتح حسابك…', 'success'); App.busy(btn, true); location.replace('../main/main.html'); return; }
   if (r.code === 'reject' && r.fix) { pass.value = ''; openReject(r); return; }
+  if (r.code === 'device_limit') { pass.value = ''; $('#forgot-phone').value = phone.value; showTab('forgot'); await showSupport(App.message(r.code), true); return; }
   alertBox(box, App.message(r.code), r.code === 'wait' ? 'info' : 'error');
 });
 const steps = [...document.querySelectorAll('.step')];
@@ -260,7 +261,7 @@ function openForgot() {
 }
 $('#forgot-open').addEventListener('click', openForgot);
 $('#forgot-birth').max = Rules.today();
-async function showSupport(reason) {
+async function showSupport(reason, deviceLimit = false) {
   forgotStep('support');
   alertBox($('#support-reason'), reason || '', 'info');
   const list = $('#support-list');
@@ -269,7 +270,7 @@ async function showSupport(reason) {
   const phones = r && r.settings && Array.isArray(r.settings.support_phones) ? r.settings.support_phones.filter(Rules.phone) : [];
   if (!phones.length) { list.replaceChildren(Object.assign(document.createElement('p'), { className: 'alert', textContent: r ? 'أرقام الدعم لسه متضافتش. تواصل مع المستر أو السنتر مباشرة.' : App.message('network') })); return; }
   const me = $('#forgot-phone').value, parent = $('#forgot-parent').value;
-  const text = ['السلام عليكم، محتاج مساعدة في استعادة حسابي على Smart Chemistry.', 'رقمي المسجل: ' + (Rules.phone(me) ? me : '……'), 'رقم ولي الأمر المسجل: ' + (Rules.phone(parent) ? parent : '……'), 'وهبعت نفس الصورة الشخصية اللي سجلت بيها للتحقق من الهوية.'].join('\n');
+  const text = deviceLimit ? ['السلام عليكم، حسابي على Smart Chemistry مرتبط بجهازين ومحتاج مساعدة من الدعم.', 'رقمي المسجل: ' + (Rules.phone(me) ? me : '……')].join('\n') : ['السلام عليكم، محتاج مساعدة في استعادة حسابي على Smart Chemistry.', 'رقمي المسجل: ' + (Rules.phone(me) ? me : '……'), 'رقم ولي الأمر المسجل: ' + (Rules.phone(parent) ? parent : '……'), 'وهبعت نفس الصورة الشخصية اللي سجلت بيها للتحقق من الهوية.'].join('\n');
   list.replaceChildren(...phones.map((p, i) => Support.button(p, text, !i)));
 }
 document.querySelectorAll('[data-support]').forEach(b => b.addEventListener('click', () => showSupport('')));

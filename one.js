@@ -91,6 +91,8 @@ const App = (() => {
     validation: 'في بيانات مش صحيحة. راجع الخطوات وحاول تاني.',
     upload: 'تعذر رفع الصورة. حاول تاني.',
     session: 'انتهت الجلسة. سجل دخولك تاني.',
+    device_limit: 'حسابك مرتبط بجهازين بالفعل. مش مسموح بتسجيل الدخول من جهاز ثالث؛ تواصل مع دعم المنصة.',
+    device_required: 'تعذر حفظ بصمة جهازك. افتح الحساب من متصفح عادي واسمح بتخزين بيانات الموقع، وحاول تاني.',
     closed: 'التسجيل مقفول حاليًا. تابع الإعلانات وحاول بعدين.',
     maintenance: 'المنصة تحت الصيانة دلوقتي. حاول تاني بعد شوية.',
     birth: 'تاريخ الميلاد لازم يكون من 1 يناير 2007 أو بعده.',
@@ -151,6 +153,7 @@ const App = (() => {
   }
   async function send(action, payload = {}, opts = {}) {
     await ready;
+    if (action === 'login' && !(await DB.persistent())) return { ok: false, code: 'device_required' };
     let res;
     try {
       res = await fetch(window.APP_CONFIG.api, {
