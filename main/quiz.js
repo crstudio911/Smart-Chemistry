@@ -33,7 +33,7 @@ const Quiz = (() => {
     const ctx = canvas.getContext('2d');
     await page.render({ canvasContext: ctx, viewport: vp, transform: ratio !== 1 ? [ratio, 0, 0, ratio, 0, 0] : null }).promise;
     if (mark) {
-      ctx.save(); ctx.setTransform(ratio, 0, 0, ratio, 0, 0); ctx.globalAlpha = 0.1; ctx.fillStyle = '#1167B1'; ctx.font = '600 ' + Math.round(15 * scale) + 'px "Zain", sans-serif'; ctx.textAlign = 'center';
+      ctx.save(); ctx.setTransform(ratio, 0, 0, ratio, 0, 0); ctx.globalAlpha = 0.1; ctx.fillStyle = '#1167B1'; ctx.font = '600 ' + Math.round(15 * scale) + 'px "Readex Pro", Tahoma, sans-serif'; ctx.textAlign = 'center';
       ctx.translate(vp.width / 2, vp.height / 2); ctx.rotate(-Math.PI / 6);
       for (let y = -vp.height; y < vp.height; y += 140 * scale) for (let x = -vp.width; x < vp.width; x += 300 * scale) ctx.fillText(mark, x, y);
       ctx.restore();

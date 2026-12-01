@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl" data-theme="dark">
 <head>
-<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="color-scheme" content="dark light"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' https://smartchemistry.mahmoudmomajeed.workers.dev https://i.ibb.co data: blob:; connect-src https://smartchemistry.mahmoudmomajeed.workers.dev; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Marhey:wght@400..700&family=Zain:wght@300;400;700;800&family=Outfit:wght@300..800&display=swap" rel="stylesheet"><link rel="stylesheet" href="../one.css"><link rel="stylesheet" href="login.css"><link rel="icon" href="../img/logo.png">
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="color-scheme" content="dark light"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' https://smartchemistry.mahmoudmomajeed.workers.dev https://i.ibb.co data: blob:; connect-src https://smartchemistry.mahmoudmomajeed.workers.dev; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@200..700&family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="../one.css"><link rel="stylesheet" href="login.css"><link rel="icon" href="../img/logo.png">
 <title>تسجيل الدخول</title>
 <meta name="description" content="سجّل دخولك أو أنشئ حسابك في Smart Chemistry مع مستر إسلام — البروف."><meta property="og:title" content="تسجيل الدخول | Smart Chemistry"><meta property="og:description" content="حسابك في منصة البروف للكيمياء."><meta property="og:type" content="website"><meta name="twitter:card" content="summary_large_image">
 </head>
@@ -55,6 +55,11 @@
 <div class="support-list" id="support-list"></div>
 <div class="flow-links"><button type="button" class="link" data-to-login>رجوع لتسجيل الدخول</button></div>
 </div>
+</div>
+<div id="device-panel" class="flow" hidden>
+<div class="reject-box"><span class="otp-mark danger"><svg class="icon" aria-hidden="true"><use href="#alert"/></svg></span><div><h3>حسابك مفتوح على جهازين مختلفين</h3><p>كل حساب مسموح له بجهازين بس، والجهاز ده مش واحد منهم. علشان تدخل من الجهاز ده، تواصل مع الدعم وهيعيدوا ضبط أجهزتك.</p></div></div>
+<div class="support-list" id="device-support"></div>
+<div class="flow-links"><button type="button" class="link" data-to-login>رجوع لتسجيل الدخول</button></div>
 </div>
 <div id="reject-panel" class="flow" hidden>
 <div class="reject-box"><span class="otp-mark danger"><svg class="icon" aria-hidden="true"><use href="#alert"/></svg></span><div><h3>تم رفض حسابك</h3><p>الإدارة راجعت بياناتك ولقت حاجات محتاجة تتصحح:</p></div></div>
@@ -118,7 +123,7 @@
 </form>
 </div>
 </section>
-<footer class="auth-foot"><a href="../info/terms.html">الشروط والخصوصية</a><a href="../info/about.html">عن المنصة</a><a href="../info/contact.html">تواصل معانا</a></footer>
+<footer class="auth-foot"><nav aria-label="روابط المنصة"><a href="../info/terms.html">الشروط والخصوصية</a><a href="../info/about.html">عن المنصة</a><a href="../info/contact.html">تواصل معانا</a></nav><p class="credit"><span>برمج وصمم هذه المنصة بواسطة</span><a class="credit-mc" href="https://crstudio911.github.io/MC" target="_blank" rel="noopener noreferrer" dir="ltr">MC</a><span>وبمساعدة</span><a class="credit-qx" href="https://qovox-studio-site.web.app" target="_blank" rel="noopener noreferrer" dir="ltr">QOVOX</a></p></footer>
 </main>
 <dialog id="terms" aria-labelledby="terms-title"><div class="dialog-head"><h2 id="terms-title">شروط الاستخدام</h2><button type="button" class="icon-btn ghost" data-close aria-label="إغلاق"><svg class="icon" aria-hidden="true"><use href="#close"/></svg></button></div><div class="dialog-body"><p>الحساب شخصي ولا يجوز مشاركته مع أي حد.</p><p>البيانات المسجلة لازم تكون صحيحة وتخصك أنت.</p><p>المحتوى التعليمي للاستخدام الشخصي فقط، وممنوع نسخه أو نشره.</p><p>الإدارة من حقها مراجعة الحساب أو إيقافه لو حصلت مخالفة.</p><p><a class="link" href="../info/terms.html" target="_blank" rel="noopener">اقرأ الشروط كاملة</a></p></div><button type="button" class="btn primary" data-close>تمام</button></dialog>
 <dialog id="privacy" aria-labelledby="privacy-title"><div class="dialog-head"><h2 id="privacy-title">سياسة الخصوصية</h2><button type="button" class="icon-btn ghost" data-close aria-label="إغلاق"><svg class="icon" aria-hidden="true"><use href="#close"/></svg></button></div><div class="dialog-body"><p>بنجمع اسمك وأرقام التواصل وسنتك الدراسية وصورتك علشان نأكد هويتك ونجهز حسابك.</p><p>كلمة المرور بتتحفظ بشكل مشفّر ومحدش يقدر يشوفها.</p><p>بياناتك مش بتتشارك مع أي جهة خارجية.</p><p><a class="link" href="../info/terms.html#privacy" target="_blank" rel="noopener">اقرأ سياسة الخصوصية كاملة</a></p></div><button type="button" class="btn primary" data-close>تمام</button></dialog>

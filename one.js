@@ -91,7 +91,7 @@ const App = (() => {
     validation: 'في بيانات مش صحيحة. راجع الخطوات وحاول تاني.',
     upload: 'تعذر رفع الصورة. حاول تاني.',
     session: 'انتهت الجلسة. سجل دخولك تاني.',
-    device_limit: 'حسابك مرتبط بجهازين بالفعل. مش مسموح بتسجيل الدخول من جهاز ثالث؛ تواصل مع دعم المنصة.',
+    device_limit: 'حسابك مفتوح على جهازين مختلفين. تواصل مع الدعم لإعادة ضبط أجهزتك.',
     device_required: 'تعذر حفظ بصمة جهازك. افتح الحساب من متصفح عادي واسمح بتخزين بيانات الموقع، وحاول تاني.',
     closed: 'التسجيل مقفول حاليًا. تابع الإعلانات وحاول بعدين.',
     maintenance: 'المنصة تحت الصيانة دلوقتي. حاول تاني بعد شوية.',
@@ -367,9 +367,8 @@ const Help = (() => {
     const rows = list.map((p, i) => {
       const row = document.createElement('div'); row.className = 'sc-help-row' + (i ? '' : ' main');
       const info = document.createElement('div');
-      const tag = document.createElement('small'); tag.textContent = i ? 'رقم إضافي' : 'الرقم الأساسي';
       const num = document.createElement('b'); num.dir = 'ltr'; num.textContent = p;
-      info.append(tag, num);
+      info.append(num);
       const wa = document.createElement('a'); wa.className = 'sc-help-wa'; wa.href = Rules.whatsapp(p, TEXT); wa.target = '_blank'; wa.rel = 'noopener noreferrer'; wa.setAttribute('aria-label', 'واتساب ' + p); wa.append(Social.icon('whatsapp'));
       row.append(info, wa);
       return row;

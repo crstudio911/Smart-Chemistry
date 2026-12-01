@@ -317,7 +317,7 @@ const Player = (() => {
       if (mark) {
         ctx.save();
         ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-        ctx.globalAlpha = 0.11; ctx.fillStyle = '#1167B1'; ctx.font = '600 ' + Math.round(16 * scale) + 'px "Zain", sans-serif'; ctx.textAlign = 'center';
+        ctx.globalAlpha = 0.11; ctx.fillStyle = '#1167B1'; ctx.font = '600 ' + Math.round(16 * scale) + 'px "Readex Pro", Tahoma, sans-serif'; ctx.textAlign = 'center';
         ctx.translate(vp.width / 2, vp.height / 2); ctx.rotate(-Math.PI / 6);
         for (let y = -vp.height; y < vp.height; y += 150 * scale) for (let x = -vp.width; x < vp.width; x += 320 * scale) ctx.fillText(mark, x, y);
         ctx.restore();

@@ -1,13 +1,14 @@
 App.ready.then(() => { if (App.token()) location.replace('../main/main.html'); });
 const $ = s => document.querySelector(s);
 const tabs = document.querySelectorAll('[data-tab]');
-const panels = { login: $('#login-panel'), register: $('#register-panel'), forgot: $('#forgot-panel'), reject: $('#reject-panel'), fix: $('#fix-panel') };
+const panels = { login: $('#login-panel'), register: $('#register-panel'), forgot: $('#forgot-panel'), reject: $('#reject-panel'), device: $('#device-panel'), fix: $('#fix-panel') };
 const HEADINGS = {
   login: ['01 / ACCOUNT', 'أهلًا برجوعك', 'خطوتك الجاية تبدأ من هنا.'],
   register: ['01 / ACCOUNT', 'بداية جديدة مع البروف', 'خلّينا نتعرف عليك.'],
   forgot: ['02 / RECOVERY', 'استعادة كلمة المرور', 'هنتأكد إن الحساب ده بتاعك الأول.'],
   reject: ['03 / REVIEW', 'مراجعة حسابك', 'محتاجين نصحح كام حاجة.'],
-  fix: ['03 / REVIEW', 'تصحيح البيانات', 'عدّل اللي كان غلط وابعته للمراجعة.']
+  fix: ['03 / REVIEW', 'تصحيح البيانات', 'عدّل اللي كان غلط وابعته للمراجعة.'],
+  device: ['04 / DEVICES', 'الأجهزة المسجلة', 'حسابك محمي بجهازين بس.']
 };
 function showTab(name) {
   const [chapter, title, sub] = HEADINGS[name];
@@ -51,7 +52,7 @@ loginForm.addEventListener('submit', async e => {
   busy(btn, false);
   if (r.ok && r.token) { await App.setToken(r.token); alertBox(box, 'تم تسجيل الدخول بنجاح. جاري فتح حسابك…', 'success'); App.busy(btn, true); location.replace('../main/main.html'); return; }
   if (r.code === 'reject' && r.fix) { pass.value = ''; openReject(r); return; }
-  if (r.code === 'device_limit') { pass.value = ''; $('#forgot-phone').value = phone.value; showTab('forgot'); await showSupport(App.message(r.code), true); return; }
+  if (r.code === 'device_limit') { pass.value = ''; showDevices(phone.value); return; }
   alertBox(box, App.message(r.code), r.code === 'wait' ? 'info' : 'error');
 });
 const steps = [...document.querySelectorAll('.step')];
@@ -261,7 +262,17 @@ function openForgot() {
 }
 $('#forgot-open').addEventListener('click', openForgot);
 $('#forgot-birth').max = Rules.today();
-async function showSupport(reason, deviceLimit = false) {
+async function showDevices(me) {
+  showTab('device');
+  const list = $('#device-support');
+  list.replaceChildren(Object.assign(document.createElement('p'), { className: 'hint', textContent: 'جاري تحميل أرقام الدعم…' }));
+  const r = await Site.load();
+  const phones = r && r.settings && Array.isArray(r.settings.support_phones) ? r.settings.support_phones.filter(Rules.phone) : [];
+  if (!phones.length) { list.replaceChildren(Object.assign(document.createElement('p'), { className: 'alert', textContent: r ? 'أرقام الدعم لسه متضافتش. تواصل مع المستر أو السنتر مباشرة.' : App.message('network') })); return; }
+  const text = ['السلام عليكم، حسابي على Smart Chemistry مفتوح على جهازين ومحتاج إعادة ضبط الأجهزة.', 'رقمي المسجل: ' + (Rules.phone(me) ? me : '……')].join('\n');
+  list.replaceChildren(...phones.map((p, i) => Support.button(p, text, !i)));
+}
+async function showSupport(reason) {
   forgotStep('support');
   alertBox($('#support-reason'), reason || '', 'info');
   const list = $('#support-list');
@@ -270,7 +281,7 @@ async function showSupport(reason, deviceLimit = false) {
   const phones = r && r.settings && Array.isArray(r.settings.support_phones) ? r.settings.support_phones.filter(Rules.phone) : [];
   if (!phones.length) { list.replaceChildren(Object.assign(document.createElement('p'), { className: 'alert', textContent: r ? 'أرقام الدعم لسه متضافتش. تواصل مع المستر أو السنتر مباشرة.' : App.message('network') })); return; }
   const me = $('#forgot-phone').value, parent = $('#forgot-parent').value;
-  const text = deviceLimit ? ['السلام عليكم، حسابي على Smart Chemistry مرتبط بجهازين ومحتاج مساعدة من الدعم.', 'رقمي المسجل: ' + (Rules.phone(me) ? me : '……')].join('\n') : ['السلام عليكم، محتاج مساعدة في استعادة حسابي على Smart Chemistry.', 'رقمي المسجل: ' + (Rules.phone(me) ? me : '……'), 'رقم ولي الأمر المسجل: ' + (Rules.phone(parent) ? parent : '……'), 'وهبعت نفس الصورة الشخصية اللي سجلت بيها للتحقق من الهوية.'].join('\n');
+  const text = ['السلام عليكم، محتاج مساعدة في استعادة حسابي على Smart Chemistry.', 'رقمي المسجل: ' + (Rules.phone(me) ? me : '……'), 'رقم ولي الأمر المسجل: ' + (Rules.phone(parent) ? parent : '……'), 'وهبعت نفس الصورة الشخصية اللي سجلت بيها للتحقق من الهوية.'].join('\n');
   list.replaceChildren(...phones.map((p, i) => Support.button(p, text, !i)));
 }
 document.querySelectorAll('[data-support]').forEach(b => b.addEventListener('click', () => showSupport('')));
