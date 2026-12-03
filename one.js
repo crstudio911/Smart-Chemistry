@@ -1,7 +1,38 @@
 window.APP_CONFIG = Object.freeze({
-  api: 'https://smartchemistry.mahmoudmomajeed.workers.dev/api'
+  api: 'https://smartchemistry.mahmoudmomajeed.workers.dev/api',
+  apis: Object.freeze([
+    'https://smartchemistry.mahmoudmomajeed.workers.dev/api',
+    'https://api-2-worker.abdoo-qovox-222.workers.dev/api'
+  ])
 });
 const BASE = new URL('.', (document.currentScript && document.currentScript.src) || location.href);
+const Vault = (() => {
+  const NAME = 'sc-vault-1';
+  const keyUrl = k => 'https://sc.vault.invalid/' + encodeURIComponent(k);
+  async function get(k) {
+    try {
+      if (!('caches' in window)) return null;
+      const c = await caches.open(NAME);
+      const r = await c.match(keyUrl(k));
+      return r ? await r.text() : null;
+    } catch { return null; }
+  }
+  async function put(k, v) {
+    try {
+      if (!('caches' in window)) return;
+      const c = await caches.open(NAME);
+      await c.put(keyUrl(k), new Response(String(v), { headers: { 'Content-Type': 'text/plain; charset=utf-8' } }));
+    } catch {}
+  }
+  async function del(k) {
+    try {
+      if (!('caches' in window)) return;
+      const c = await caches.open(NAME);
+      await c.delete(keyUrl(k));
+    } catch {}
+  }
+  return { get, put, del };
+})();
 const DB = (() => {
   const memory = { kv: new Map(), notes: new Map(), progress: new Map() };
   const keys = { notes: 'id', progress: 'key' };
@@ -17,10 +48,15 @@ const DB = (() => {
           if (!db.objectStoreNames.contains('notes')) db.createObjectStore('notes', { keyPath: 'id' }).createIndex('owner', 'owner');
           if (!db.objectStoreNames.contains('progress')) db.createObjectStore('progress', { keyPath: 'key' }).createIndex('owner', 'owner');
         };
-        req.onsuccess = () => resolve(req.result);
-        req.onerror = () => resolve(null);
-        req.onblocked = () => resolve(null);
-      } catch { resolve(null); }
+        req.onsuccess = () => {
+          const db = req.result;
+          db.onversionchange = () => { db.close(); opened = null; };
+          db.onclose = () => { opened = null; };
+          resolve(db);
+        };
+        req.onerror = () => { opened = null; resolve(null); };
+        req.onblocked = () => { opened = null; resolve(null); };
+      } catch { opened = null; resolve(null); }
     });
     return opened;
   }
@@ -37,7 +73,7 @@ const DB = (() => {
     });
   }
   return {
-    persistent: async () => !!(await open()),
+    persistent: async () => !!(await open()) || ('caches' in window),
     get: (name, key) => run(name, 'readonly', st => st.get(key), m => m.get(key)),
     put: (name, value, key) => run(name, 'readwrite', st => (key === undefined ? st.put(value) : st.put(value, key)), m => { m.set(key === undefined ? value[keys[name]] : key, value); }),
     del: (name, key) => run(name, 'readwrite', st => st.delete(key), m => { m.delete(key); }),
@@ -46,18 +82,59 @@ const DB = (() => {
 })();
 const App = (() => {
   const root = document.documentElement;
-  const cache = { token: null, theme: 'dark', device: '' };
+  const APIS = window.APP_CONFIG.apis;
+  const cache = { token: null, theme: 'dark', device: '', apiIdx: 0 };
   function newDevice() { const a = new Uint8Array(16); crypto.getRandomValues(a); return [...a].map(b => b.toString(16).padStart(2, '0')).join(''); }
+  async function hardwareDevice() {
+    try {
+      const nav = navigator;
+      const scr = window.screen || {};
+      const tz = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch { return ''; } })();
+      const raw = [
+        nav.userAgent || '',
+        nav.platform || '',
+        nav.language || '',
+        (scr.width || 0) + 'x' + (scr.height || 0) + 'x' + (scr.colorDepth || 0),
+        tz,
+        String(nav.hardwareConcurrency || 0),
+        String(nav.maxTouchPoints || 0)
+      ].join('|');
+      const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('sc-dev-v1|' + raw));
+      return [...new Uint8Array(buf)].slice(0, 16).map(b => b.toString(16).padStart(2, '0')).join('');
+    } catch {
+      return newDevice();
+    }
+  }
   function legacy(k) { try { const v = localStorage.getItem(k); localStorage.removeItem(k); return v; } catch { return null; } }
   const ready = (async () => {
     const oldToken = legacy('sc-token'), oldTheme = legacy('sc-theme');
-    if (oldToken) await DB.put('kv', oldToken, 'token');
+    if (oldToken) { await DB.put('kv', oldToken, 'token'); await Vault.put('token', oldToken); }
     if (oldTheme) await DB.put('kv', oldTheme, 'theme');
-    cache.token = (await DB.get('kv', 'token')) || null;
+    let tok = await DB.get('kv', 'token');
+    if (!tok) {
+      const vt = await Vault.get('token');
+      if (vt && /^[a-f0-9]{64}$/.test(vt)) { tok = vt; await DB.put('kv', vt, 'token'); }
+    } else {
+      Vault.put('token', tok);
+    }
+    cache.token = tok || null;
     cache.theme = (await DB.get('kv', 'theme')) === 'light' ? 'light' : 'dark';
-    const device = await DB.get('kv', 'device');
-    if (typeof device === 'string' && /^[a-f0-9]{32}$/.test(device)) cache.device = device;
-    else { cache.device = newDevice(); await DB.put('kv', cache.device, 'device'); }
+    let device = await DB.get('kv', 'device');
+    if (typeof device !== 'string' || !/^[a-f0-9]{32}$/.test(device)) {
+      const vd = await Vault.get('device');
+      if (vd && /^[a-f0-9]{32}$/.test(vd)) device = vd;
+    }
+    if (typeof device === 'string' && /^[a-f0-9]{32}$/.test(device)) {
+      cache.device = device;
+      await DB.put('kv', device, 'device');
+      await Vault.put('device', device);
+    } else {
+      cache.device = await hardwareDevice();
+      await DB.put('kv', cache.device, 'device');
+      await Vault.put('device', cache.device);
+    }
+    const savedIdx = Number(await DB.get('kv', 'api-idx') ?? await Vault.get('api-idx'));
+    if (Number.isInteger(savedIdx) && savedIdx >= 0 && savedIdx < APIS.length) cache.apiIdx = savedIdx;
     applyTheme(cache.theme);
   })();
   function applyTheme(theme) {
@@ -132,32 +209,41 @@ const App = (() => {
   };
   const HUMAN = ['register', 'forgot', 'fix', 'profile'];
   const proofs = new Map();
+  function setApiIdx(idx) {
+    if (!Number.isInteger(idx) || idx < 0 || idx >= APIS.length || idx === cache.apiIdx) return;
+    cache.apiIdx = idx;
+    DB.put('kv', idx, 'api-idx');
+    Vault.put('api-idx', String(idx));
+  }
   function prepare(action) {
     const hit = proofs.get(action);
     if (hit && hit.until > Date.now()) return hit.proof;
     const until = Date.now() + 8 * 60000;
-    const proof = send('challenge', { for: action }).then(r => (r.ok && typeof r.c === 'string' ? Pow.solve(r.c, r.n, r.bits) : null)).catch(() => null);
-    proofs.set(action, { until, proof });
+    const targetIdx = cache.apiIdx;
+    const proof = send('challenge', { for: action }, { serverIdx: targetIdx }).then(r => (r.ok && typeof r.c === 'string' ? Pow.solve(r.c, r.n, r.bits).then(sol => (sol ? { sol, serverIdx: r._serverIdx ?? targetIdx } : null)) : null)).catch(() => null);
+    proofs.set(action, { until, proof, serverIdx: targetIdx });
     proof.then(p => { if (!p && proofs.get(action)?.proof === proof) proofs.delete(action); });
     return proof;
   }
   async function api(action, payload = {}, opts = {}) {
     if (!HUMAN.includes(action)) return send(action, payload, opts);
     for (let i = 0; i < 2; i++) {
-      const pow = await prepare(action);
+      const prepared = await prepare(action);
       proofs.delete(action);
-      if (!pow) return { ok: false, code: 'network' };
-      const r = await send(action, { ...payload, pow }, opts);
-      if (r.code !== 'human') return r;
+      if (!prepared || !prepared.sol) {
+        if (APIS.length > 1) setApiIdx((cache.apiIdx + 1) % APIS.length);
+        return { ok: false, code: 'network' };
+      }
+      const r = await send(action, { ...payload, pow: prepared.sol }, { ...opts, serverIdx: prepared.serverIdx, noFailover: true });
+      if (r.code !== 'human' && !((r.code === 'network' || r.code === 'server' || r.code === 'slow') && i === 0 && APIS.length > 1)) return r;
+      if ((r.code === 'network' || r.code === 'server' || r.code === 'slow') && APIS.length > 1) setApiIdx((prepared.serverIdx + 1) % APIS.length);
     }
     return { ok: false, code: 'human' };
   }
-  async function send(action, payload = {}, opts = {}) {
-    await ready;
-    if (action === 'login' && !(await DB.persistent())) return { ok: false, code: 'device_required' };
+  async function sendOnce(idx, action, payload, opts) {
     let res;
     try {
-      res = await fetch(window.APP_CONFIG.api, {
+      res = await fetch(APIS[idx], {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action, ...payload, device: cache.device }),
@@ -165,10 +251,28 @@ const App = (() => {
         keepalive: !!opts.keepalive,
         signal: AbortSignal.timeout(45000)
       });
-    } catch { return { ok: false, code: 'network' }; }
+    } catch { return { ok: false, code: 'network', _retry: true }; }
     let data;
-    try { data = await res.json(); } catch { return { ok: false, code: 'server' }; }
-    if (!data || typeof data.ok !== 'boolean') return { ok: false, code: 'server' };
+    try { data = await res.json(); } catch { return { ok: false, code: 'server', _retry: res.status >= 500 || res.status === 429 }; }
+    if (!data || typeof data.ok !== 'boolean') return { ok: false, code: 'server', _retry: true };
+    if (res.status >= 500 || res.status === 429 || data.code === 'server' || data.code === 'slow') data._retry = true;
+    data._serverIdx = idx;
+    return data;
+  }
+  async function send(action, payload = {}, opts = {}) {
+    await ready;
+    if (action === 'login' && !(await DB.persistent())) return { ok: false, code: 'device_required' };
+    const idx = typeof opts.serverIdx === 'number' && opts.serverIdx >= 0 && opts.serverIdx < APIS.length ? opts.serverIdx : cache.apiIdx;
+    let data = await sendOnce(idx, action, payload, opts);
+    if (data._retry && !opts.noFailover && APIS.length > 1) {
+      const alt = (idx + 1) % APIS.length;
+      const altData = await sendOnce(alt, action, payload, opts);
+      if (!altData._retry || (altData.code !== 'network' && data.code === 'network')) {
+        data = altData;
+        setApiIdx(alt);
+      }
+    }
+    delete data._retry;
     if (data.code === 'blocked') Guard.block(data.reason || 'server', data.until, data.support, true);
     else if (data.code === 'maintenance') Guard.go('update.html');
     return data;
@@ -179,8 +283,8 @@ const App = (() => {
     busy(btn, on) { btn.disabled = on; btn.classList.toggle('loading', on); btn.setAttribute('aria-busy', String(on)); },
     ready,
     token: () => cache.token,
-    setToken: t => { cache.token = t; return DB.put('kv', t, 'token'); },
-    clearToken: () => { cache.token = null; return DB.del('kv', 'token'); }
+    setToken: async t => { cache.token = t; await Promise.all([DB.put('kv', t, 'token'), Vault.put('token', t)]); },
+    clearToken: async () => { cache.token = null; await Promise.all([DB.del('kv', 'token'), Vault.del('token')]); }
   };
 })();
 const Pow = (() => {
