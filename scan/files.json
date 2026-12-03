@@ -1,5 +1,5 @@
 {
- "version": "22",
+ "version": "23",
  "files": [
   "404/404.css",
   "404/404.html",
@@ -13,6 +13,7 @@
   "img/laboratory.jpg",
   "img/logo.png",
   "img/teacher.jpg",
+  "img/views-ended.jpg",
   "index.html",
   "info/about.html",
   "info/contact.html",

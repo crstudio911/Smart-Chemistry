@@ -120,6 +120,7 @@ const App = (() => {
     code_mine: 'أنت استخدمت الكود ده قبل كده.',
     redeem_locked: 'محاولات كتير غلط. استنى ساعة وجرّب تاني.',
     views_done: 'خلصت عدد مرات المشاهدة المسموحة للفيديو ده. لو محتاج مشاهدة زيادة تواصل مع دعم المنصة.',
+    vpn_blocked: 'مينفعش تشغل الفيديو وانت فاتح VPN أو بروكسي. اقفل الـ VPN وحدّث الصفحة وحاول تاني.',
     quiz_done: 'أنت سلّمت ده قبل كده.',
     quiz_left: 'خرجت من الامتحان، فاتقفل على إجاباتك.',
     quiz_soon: 'لسه متفتحش.',
@@ -303,29 +304,41 @@ const Guard = (() => {
   }
   const editable = t => t instanceof Element && !!t.closest('input,textarea,select,[contenteditable="true"]');
   const paused = () => { const t = performance.now(); debugger; return performance.now() - t > 150; };
+  const docked = () => false;
+  const consoleProbe = () => {
+    let hit = false;
+    try {
+      const el = document.createElement('div');
+      Object.defineProperty(el, 'id', { get() { hit = true; return ''; } });
+      console.debug(el);
+    } catch {}
+    return hit;
+  };
   let hits = 0;
   function watch() {
-    if (document.visibilityState !== 'visible' || leaving) return;
-    const open = paused() && paused();
+    if (document.visibilityState !== 'visible' || leaving || off) return;
+    const open = (paused() && paused()) || docked() || consoleProbe();
     hits = open ? hits + 1 : 0;
     if (hits >= 2) { hits = 0; report('devtools'); }
   }
   document.addEventListener('keydown', e => {
     const mod = e.ctrlKey || e.metaKey;
-    const devtools = e.key === 'F12' || (mod && (e.shiftKey || e.altKey) && ['KeyI', 'KeyJ', 'KeyC', 'KeyK', 'KeyM'].includes(e.code));
+    const devtools = e.key === 'F12' || e.code === 'F12' || (mod && (e.shiftKey || e.altKey) && ['KeyI', 'KeyJ', 'KeyC', 'KeyK', 'KeyM', 'KeyE', 'KeyZ', 'KeyS', 'KeyU'].includes(e.code)) || (e.shiftKey && ['F5', 'F7', 'F9'].includes(e.code));
     const source = mod && !e.shiftKey && ['KeyU', 'KeyS', 'KeyP'].includes(e.code);
     if (!devtools && !source) return;
     e.preventDefault();
     e.stopPropagation();
   }, true);
   document.addEventListener('contextmenu', e => { if (!editable(e.target)) e.preventDefault(); }, true);
+  document.addEventListener('copy', e => { if (!editable(e.target)) e.preventDefault(); }, true);
+  document.addEventListener('cut', e => { if (!editable(e.target)) e.preventDefault(); }, true);
   document.addEventListener('dragstart', e => { if (e.target instanceof Element && e.target.closest('img,video,canvas,a')) e.preventDefault(); }, true);
   window.addEventListener('beforeprint', () => { document.documentElement.classList.add('no-print'); });
-  setInterval(watch, 2000);
+  setInterval(watch, 1500);
   if (!off) {
     window.addEventListener('offline', async () => { if (!await connected()) go('dis.html'); });
     window.addEventListener('error', async e => {
-      if (!e.filename || !e.filename.startsWith(BASE.href) || e.filename.includes('/vendor/') || /ResizeObserver/.test(e.message || '')) return;
+      if (!e.filename || !e.filename.startsWith(BASE.href) || e.filename.includes('/vendor/') || /ResizeObserver|AbortError|NotAllowedError|Fullscreen/i.test(e.message || '')) return;
       const last = await DB.get('kv', 'err');
       if (typeof last === 'number' && Date.now() - last < 60000 && Date.now() >= last) return;
       await DB.put('kv', Date.now(), 'err');

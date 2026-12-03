@@ -81,18 +81,40 @@ function build(element) {
   angle = 0;
   const counts = window.AtomRules.shellCounts(element, window.CHEM_ELEMENTS);
   outerRadius = 1.22 + (counts.length - 1) * .55;
-  const proton = material('--violet'), nucleus = material('--accent'), electron = material('--white', .2);
-  const nucleons = element.AtomicNumber === 1 ? 1 : Math.min(64, element.AtomicNumber * 2);
-  for (let i = 0; i < nucleons; i++) {
-    const y = 1 - 2 * (i + .5) / nucleons;
-    const a = i * Math.PI * (3 - Math.sqrt(5));
-    const r = .42 * Math.sqrt(1 - y * y);
-    atom.add(sphere(.16, i % 2 ? proton : nucleus, new THREE.Vector3(Math.cos(a) * r, y * .42, Math.sin(a) * r)));
+  const fixedMat = (hex, roughness = .38) => {
+    const m = new THREE.MeshStandardMaterial({ color: hex, roughness, metalness: .12 });
+    materials.push(m);
+    return m;
+  };
+  const proton = fixedMat(0xef4444), neutron = fixedMat(0x3b82f6), electron = fixedMat(0x22c55e, .22);
+  const protonsCount = element.AtomicNumber;
+  const nucleons = protonsCount === 1 ? 1 : Math.min(64, protonsCount * 2);
+  if (nucleons === 1) {
+    atom.add(sphere(.18, proton, new THREE.Vector3(0, 0, 0)));
+  } else if (nucleons === 4) {
+    const d = .14 / Math.sqrt(3);
+    const pts = [
+      [d, d, d, proton],
+      [-d, -d, d, proton],
+      [d, -d, -d, neutron],
+      [-d, d, -d, neutron]
+    ];
+    pts.forEach(([x, y, z, mat]) => atom.add(sphere(.165, mat, new THREE.Vector3(x, y, z))));
+  } else {
+    const maxR = .145 * Math.cbrt(nucleons);
+    for (let i = 0; i < nucleons; i++) {
+      const t = (i + .5) / nucleons;
+      const y = 1 - 2 * t;
+      const a = i * Math.PI * (3 - Math.sqrt(5));
+      const shellR = maxR * Math.cbrt(t) * .85;
+      const r = shellR * Math.sqrt(Math.max(0, 1 - y * y));
+      atom.add(sphere(.145, i % 2 ? proton : neutron, new THREE.Vector3(Math.cos(a) * r, y * shellR, Math.sin(a) * r)));
+    }
   }
   const shellColors = ['--cyan', '--violet', '--family-nonmetal', '--family-alkaline', '--family-lanthanide', '--family-transition', '--family-halogen'];
   counts.forEach((count, index) => {
     const shell = new THREE.Group();
-    shell.rotation.set(index * .32 + .35, index * .56, index * .21);
+    shell.rotation.set(index * .32 + .22, index * .56 + .15, index * .21 + .06);
     atom.add(shell);
     const radius = 1.12 + index * .55;
     const points = Array.from({ length: 129 }, (_, n) => new THREE.Vector3(Math.cos(n / 128 * Math.PI * 2) * radius, 0, Math.sin(n / 128 * Math.PI * 2) * radius));
@@ -179,5 +201,5 @@ document.addEventListener('visibilitychange', () => {
   cancelAnimationFrame(frame); last = 0;
   if (!document.hidden && active && !paused) frame = requestAnimationFrame(tick);
 });
-new MutationObserver(() => { if (active) { materials.forEach(m => { if (m === materials[1]) m.color.set(color('--accent')); }); draw(); } }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+new MutationObserver(() => { if (active) draw(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 window.AtomViewer = Object.freeze({ open, close, update: element => { if (active) build(element); } });

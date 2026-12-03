@@ -4,6 +4,7 @@ const token = App.token();
 if (!token) { location.replace('../login/login.html'); return; }
 const sidebar = document.querySelector('.sidebar');
 const toggle = document.querySelector('[data-sidebar-toggle]');
+const collapseBtn = document.querySelector('[data-sidebar-collapse]');
 const links = document.querySelectorAll('.side-nav a');
 const periodicPage = !!document.querySelector('#periodic-panel');
 const labPage = !!document.querySelector('#lab-panel');
@@ -19,6 +20,17 @@ const QUIZ_KINDS = ['homework', 'exam'];
 const kindIcon = k => ({ video: 'video', pdf: 'file', homework: 'clipboard', exam: 'timer' }[k] || 'file');
 function feedback(box, text, type = 'error') { if (!box) return; box.textContent = text; box.dataset.type = type; box.hidden = !text; }
 function setSidebar(open) { sidebar.classList.toggle('open', open); toggle.setAttribute('aria-expanded', String(open)); $('.scrim').hidden = !open; }
+function setCollapsed(on, persist = false) {
+  document.body.classList.toggle('sidebar-collapsed', on);
+  if (collapseBtn) {
+    collapseBtn.setAttribute('aria-expanded', String(!on));
+    collapseBtn.setAttribute('aria-label', on ? 'إظهار القائمة' : 'طي القائمة');
+    collapseBtn.setAttribute('title', on ? 'إظهار القائمة' : 'طي القائمة');
+  }
+  if (persist) DB.put('kv', on, 'sidebar-collapsed');
+}
+DB.get('kv', 'sidebar-collapsed').then(v => { if (v === true) setCollapsed(true); });
+collapseBtn?.addEventListener('click', () => setCollapsed(!document.body.classList.contains('sidebar-collapsed'), true));
 toggle.addEventListener('click', () => setSidebar(!sidebar.classList.contains('open')));
 $('.scrim').addEventListener('click', () => setSidebar(false));
 document.addEventListener('keydown', e => { if (e.key === 'Escape') setSidebar(false); });
@@ -292,7 +304,7 @@ function buyButton(kind, item, label) {
     b.lastChild.textContent = label;
     if (expired(r.code)) return;
     if (r.ok) { balance = r.balance; feedback(fb, `تم فتح «${r.title}». رصيدك دلوقتي ${money(r.balance)}.`, 'success'); await loadCourses(); return; }
-    if (r.code === 'balance') { const t = el('span', '', `رصيدك ${money(r.balance)} مش كفاية (المطلوب ${money(r.price)}). `); const a = el('a', 'text-link', 'اشحن المحفظة'); a.href = '#wallet'; fb.replaceChildren(t, a); fb.dataset.type = 'error'; fb.hidden = false; return; }
+    if (r.code === 'balance') { if (typeof r.balance === 'number') balance = r.balance; const t = el('span', '', `رصيدك ${money(r.balance)} مش كفاية (المطلوب ${money(r.price)}). `); const a = el('a', 'text-link', 'اشحن المحفظة'); a.href = '#wallet'; fb.replaceChildren(t, a); fb.dataset.type = 'error'; fb.hidden = false; return; }
     feedback(fb, App.message(r.code));
   });
   return b;
@@ -360,9 +372,26 @@ async function renderLecture(courseId, lectureId, itemId) {
   const r = await ask(it.kind === 'video' ? 'stream' : 'view');
   if (viewKey !== key) return;
   const count = x => { if (typeof x.views === 'number' && it.views) { it.used = Math.min(x.used || 0, it.views); renderItems(); } };
-  if (r.code === 'views_done') { it.used = it.views || it.used; renderItems(); }
+  if (r.code === 'views_done') {
+    it.used = it.views || it.used;
+    renderItems();
+    viewKey = '';
+    const card = el('div', 'views-ended');
+    const img = el('img', 'views-ended-img');
+    img.src = '../img/views-ended.jpg';
+    img.alt = 'انتهت مشاهدات الفيديو — تواصل مع الدعم لتجديد المشاهدة';
+    const info = el('div', 'views-ended-body');
+    info.append(el('h3', '', 'خلصت عدد مرات المشاهدة المسموحة للفيديو ده'), el('p', 'muted', 'لو محتاج مشاهدة زيادة، تواصل مع دعم المنصة وهيتم تفعيلها ليك.'));
+    const sup = el('div', 'views-ended-support');
+    info.append(sup);
+    card.append(img, info);
+    stage.replaceChildren(card);
+    Support.fill(sup, `السلام عليكم، خلصت مشاهدات فيديو «${it.title}» في محاضرة «${l.title}» ومحتاج زيادة مشاهدة.`).catch(() => {});
+    feedback(box, App.message('views_done'));
+    return;
+  }
   if (!r.ok || !r.url) { if (expired(r.code)) return; viewKey = ''; stage.replaceChildren(); feedback(box, App.message(r.code)); return; }
-  if (r.session) { session = r.session; count(r); feedback(box, `الفيديو ده ليه ${r.views} مشاهدات. المشاهدة بتتحسب لما تتفرج على 45% منه، وفاضلك ${Math.max(r.views - r.used, 0)}.`, 'info'); }
+  if (r.session) { session = r.session; count(r); feedback(box, `الفيديو ده ليه ${r.views} مشاهدات، وفاضلك ${Math.max(r.views - r.used, 0)}.`, 'info'); }
   if (!Player) return;
   const posKey = 'pos:' + owner + '|' + it.id;
   if (it.kind === 'video') {

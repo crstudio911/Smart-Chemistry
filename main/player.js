@@ -21,17 +21,30 @@ const Player = (() => {
     tile.setAttribute('aria-hidden', 'true');
     for (let i = 0; i < 12; i++) tile.append(el('span', '', text));
     root.append(tile, wm);
-    let timer = 0, checkTimer = 0, blocked = false;
-    const move = () => {
+    let timer = 0, checkTimer = 0, blocked = false, curX = 0, curY = 0;
+    const place = (x, y) => {
       const w = root.clientWidth, h = root.clientHeight;
       const mw = wm.offsetWidth || 160, mh = wm.offsetHeight || 24;
-      wm.style.setProperty('--x', Math.max(0, Math.random() * (w - mw)).toFixed(0) + 'px');
-      wm.style.setProperty('--y', Math.max(0, Math.random() * (h - mh - 56)).toFixed(0) + 'px');
+      curX = Math.min(Math.max(0, x), Math.max(0, w - mw));
+      curY = Math.min(Math.max(0, y), Math.max(0, h - mh - 56));
+      wm.style.setProperty('--x', curX.toFixed(0) + 'px');
+      wm.style.setProperty('--y', curY.toFixed(0) + 'px');
+    };
+    const move = () => {
+      clearTimeout(timer);
+      const w = root.clientWidth, h = root.clientHeight;
+      const mw = wm.offsetWidth || 160, mh = wm.offsetHeight || 24;
+      place(Math.random() * Math.max(0, w - mw), Math.random() * Math.max(0, h - mh - 56));
       timer = setTimeout(move, 3500 + Math.random() * 3500);
     };
+    const clampPos = () => place(curX, curY);
     move();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(clampPos) : null;
+    if (ro) ro.observe(root);
+    document.addEventListener('fullscreenchange', clampPos);
+    document.addEventListener('webkitfullscreenchange', clampPos);
     const check = () => {
-      if (!root.isConnected) { clearTimeout(timer); clearInterval(checkTimer); watch.disconnect(); return; }
+      if (!root.isConnected) { clearTimeout(timer); clearInterval(checkTimer); watch.disconnect(); if (ro) ro.disconnect(); document.removeEventListener('fullscreenchange', clampPos); document.removeEventListener('webkitfullscreenchange', clampPos); return; }
       if (blocked || !onTamper) return;
       const host = root.getBoundingClientRect();
       if (document.hidden || host.width < 60 || host.height < 40) return;
@@ -40,13 +53,15 @@ const Player = (() => {
       for (let n = wm; n && n !== root.parentElement; n = n.parentElement) { const s = getComputedStyle(n); if (s.display === 'none' || s.visibility !== 'visible' || Number(s.opacity) < 0.15) hidden = true; }
       const ts = getComputedStyle(tile);
       const tileBad = tile.parentNode !== root || tile.className !== 'pl-tile' || tile.children.length !== 12 || [...tile.children].some(n => n.textContent !== text) || ts.display === 'none' || ts.visibility !== 'visible' || Number(ts.opacity) < 0.04;
-      const bad = hidden || tileBad || wm.parentNode !== root || wm.textContent !== text || wm.className !== 'pl-mark' || style.clipPath !== 'none' || r.width < 8 || r.height < 8 || r.right <= host.left || r.left >= host.right || r.bottom <= host.top || r.top >= host.bottom;
+      const outOfBounds = r.right <= host.left || r.left >= host.right || r.bottom <= host.top || r.top >= host.bottom;
+      if (outOfBounds && wm.parentNode === root && !hidden) { clampPos(); return; }
+      const bad = hidden || tileBad || wm.parentNode !== root || wm.textContent !== text || wm.className !== 'pl-mark' || style.clipPath !== 'none' || r.width < 8 || r.height < 8;
       if (bad) { blocked = true; clearTimeout(timer); onTamper(); }
     };
     const watch = new MutationObserver(check);
     watch.observe(root, { childList: true, subtree: true, attributes: true, characterData: true });
     checkTimer = setInterval(check, 500);
-    return () => { clearTimeout(timer); clearInterval(checkTimer); watch.disconnect(); };
+    return () => { clearTimeout(timer); clearInterval(checkTimer); watch.disconnect(); if (ro) ro.disconnect(); document.removeEventListener('fullscreenchange', clampPos); document.removeEventListener('webkitfullscreenchange', clampPos); };
   }
   function destroy() { if (active) { active(); active = null; } }
   function video(box, opt) {
@@ -273,6 +288,7 @@ const Player = (() => {
     guard(root);
     let closed = false, doc = null, scale = 0, io = null;
     const mark = [opt.mark && opt.mark.name, opt.mark && opt.mark.phone].filter(Boolean).join(' - ');
+
     copy.addEventListener('click', async () => {
       copy.disabled = true;
       const w = window.open('', '_blank');
