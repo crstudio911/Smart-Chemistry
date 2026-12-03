@@ -1,5 +1,5 @@
 {
- "version": "23",
+ "version": "25",
  "files": [
   "404/404.css",
   "404/404.html",
@@ -47,6 +47,8 @@
   "periodic/vendor/three.module.min.js",
   "scan/files.js",
   "scan/files.json",
+  "robots.txt",
+  "sit/sitemap.xml",
   "sw.js"
  ]
 }

@@ -177,8 +177,18 @@ body.app::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:non
 .side-collapse{position:fixed;top:18px;right:230px;z-index:45;width:36px;height:36px;border-radius:50%;background:var(--surface);border:1px solid var(--line);box-shadow:var(--elev);display:grid;place-items:center;transition:right .24s var(--ease),transform .24s var(--ease),border-color var(--t) var(--ease),color var(--t) var(--ease)}
 .side-collapse:hover{border-color:var(--accent);color:var(--accent)}
 .side-collapse .icon{width:18px;height:18px;transition:transform .24s var(--ease)}
-body.sidebar-collapsed .sidebar{width:0;min-width:0;padding-inline:0;border-left-width:0;opacity:0;pointer-events:none;overflow:hidden}
-body.sidebar-collapsed .side-collapse{right:14px}
-body.sidebar-collapsed .side-collapse .icon{transform:rotate(180deg)}
-body.sidebar-collapsed .topbar{padding-inline-start:64px}
+@media(min-width:861px){
+  body.sidebar-collapsed .sidebar{width:76px;padding:22px 10px;align-items:center;overflow-x:hidden}
+  body.sidebar-collapsed .side-brand{justify-content:center;padding-inline:0}
+  body.sidebar-collapsed .side-brand strong{display:none}
+  body.sidebar-collapsed .side-user{padding:0;background:none;border:0;box-shadow:none;justify-content:center}
+  body.sidebar-collapsed .side-user>div{display:none}
+  body.sidebar-collapsed .side-nav,body.sidebar-collapsed .side-foot,body.sidebar-collapsed .side-info{width:100%}
+  body.sidebar-collapsed .side-nav a,body.sidebar-collapsed .side-action,body.sidebar-collapsed .side-info a{font-size:0;gap:0;padding:0;justify-content:center;width:100%}
+  body.sidebar-collapsed .side-nav a .icon,body.sidebar-collapsed .side-action .icon{width:20px;height:20px;flex-shrink:0}
+  body.sidebar-collapsed .side-info a .icon{width:18px;height:18px;flex-shrink:0}
+  body.sidebar-collapsed .side-collapse{right:58px}
+  body.sidebar-collapsed .side-collapse .icon{transform:rotate(180deg)}
+  body.sidebar-collapsed .topbar{padding-inline-start:36px}
+}
 @media(max-width:860px){.side-collapse{display:none!important}}

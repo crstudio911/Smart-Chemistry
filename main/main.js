@@ -29,6 +29,10 @@ function setCollapsed(on, persist = false) {
   }
   if (persist) DB.put('kv', on, 'sidebar-collapsed');
 }
+document.querySelectorAll('.side-nav a, .side-action, .side-info a').forEach(n => {
+  const t = n.dataset.title || n.textContent.trim();
+  if (t && !n.title) n.title = t;
+});
 DB.get('kv', 'sidebar-collapsed').then(v => { if (v === true) setCollapsed(true); });
 collapseBtn?.addEventListener('click', () => setCollapsed(!document.body.classList.contains('sidebar-collapsed'), true));
 toggle.addEventListener('click', () => setSidebar(!sidebar.classList.contains('open')));

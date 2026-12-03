@@ -1,0 +1,15 @@
+User-agent: *
+Allow: /
+Allow: /index.html
+Allow: /info/
+Allow: /login/login.html
+Disallow: /main/
+Disallow: /periodic/
+Disallow: /lab/
+Disallow: /404/
+Disallow: /scan/
+Disallow: /functions/
+
+Allow: /sit/sitemap.xml
+
+Sitemap: https://smart-chemistry.pages.dev/sit/sitemap.xml
