@@ -9,6 +9,7 @@ const HEADERS = {
 const CODE = /\.(m?js|css|json|map|txt|md|jsonc|toml)$/i;
 const PAGE_DEST = ['document', 'iframe', 'frame', 'embed', 'object', 'fencedframe'];
 function hidden(request, url) {
+  if (url.pathname === '/robots.txt' || url.pathname === '/sit/sitemap.xml' || url.pathname === '/sitemap.xml') return false;
   if (/^\/(functions|_headers|wrangler\.jsonc)/i.test(url.pathname)) return true;
   if (!CODE.test(url.pathname)) return false;
   const dest = request.headers.get('Sec-Fetch-Dest') || '';

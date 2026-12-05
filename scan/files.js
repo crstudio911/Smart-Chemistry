@@ -49,6 +49,7 @@ self.SC_FILES = {
   "scan/files.json",
   "robots.txt",
   "sit/sitemap.xml",
+  "sitemap.xml",
   "sw.js"
  ]
 };

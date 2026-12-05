@@ -11,7 +11,7 @@ const INTERNAL = /^\/(functions|_headers|wrangler\.jsonc)/i;
 const PAGE_DEST = ['document', 'iframe', 'frame', 'embed', 'object', 'fencedframe'];
 
 function isHiddenRequest(request, url) {
-  if (url.pathname === '/robots.txt' || url.pathname === '/sit/sitemap.xml') return false;
+  if (url.pathname === '/robots.txt' || url.pathname === '/sit/sitemap.xml' || url.pathname === '/sitemap.xml') return false;
   if (INTERNAL.test(url.pathname)) return true;
   if (!CODE.test(url.pathname)) return false;
   const dest = request.headers.get('Sec-Fetch-Dest') || '';

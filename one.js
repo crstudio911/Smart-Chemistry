@@ -73,7 +73,7 @@ const DB = (() => {
     });
   }
   return {
-    persistent: async () => !!(await open()) || ('caches' in window),
+    persistent: async () => !!(await open()) || ('caches' in window) || (() => { try { localStorage.setItem('__sc_t', '1'); localStorage.removeItem('__sc_t'); return true; } catch { return false; } })(),
     get: (name, key) => run(name, 'readonly', st => st.get(key), m => m.get(key)),
     put: (name, value, key) => run(name, 'readwrite', st => (key === undefined ? st.put(value) : st.put(value, key)), m => { m.set(key === undefined ? value[keys[name]] : key, value); }),
     del: (name, key) => run(name, 'readwrite', st => st.delete(key), m => { m.delete(key); }),
@@ -84,56 +84,105 @@ const App = (() => {
   const root = document.documentElement;
   const APIS = window.APP_CONFIG.apis;
   const cache = { token: null, theme: 'dark', device: '', apiIdx: 0 };
+  const LS = {
+    get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+    set(k, v) { try { localStorage.setItem(k, String(v)); } catch {} },
+    del(k) { try { localStorage.removeItem(k); } catch {} }
+  };
   function newDevice() { const a = new Uint8Array(16); crypto.getRandomValues(a); return [...a].map(b => b.toString(16).padStart(2, '0')).join(''); }
+  function osFamily(nav) {
+    const p = ((nav.userAgentData && nav.userAgentData.platform) || nav.platform || '').toLowerCase();
+    const ua = (nav.userAgent || '').toLowerCase();
+    if (/iphone|ipad|ipod/.test(ua) || (/mac/.test(p) && (nav.maxTouchPoints || 0) > 1)) return 'ios';
+    if (/android/.test(ua) || /android/.test(p)) return 'android';
+    if (/win/.test(p) || /windows/.test(ua)) return 'win';
+    if (/mac/.test(p) || /mac os/.test(ua)) return 'mac';
+    if (/cros/.test(ua)) return 'cros';
+    if (/linux/.test(p) || /linux/.test(ua)) return 'linux';
+    return p || 'other';
+  }
+  function gpuInfo() {
+    try {
+      const c = document.createElement('canvas');
+      const gl = c.getContext('webgl') || c.getContext('experimental-webgl');
+      if (!gl) return '';
+      const ext = gl.getExtension('WEBGL_debug_renderer_info');
+      const v = ext ? gl.getParameter(ext.UNMASKED_VENDOR_WEBGL) : gl.getParameter(gl.VENDOR);
+      const r = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+      return String(v || '') + '~' + String(r || '');
+    } catch { return ''; }
+  }
+  function canvasSig() {
+    try {
+      const c = document.createElement('canvas');
+      c.width = 220; c.height = 48;
+      const ctx = c.getContext('2d');
+      if (!ctx) return '';
+      ctx.textBaseline = 'top';
+      ctx.font = '14px sans-serif';
+      ctx.fillStyle = '#14b8a6';
+      ctx.fillRect(10, 8, 90, 22);
+      ctx.fillStyle = '#0b1220';
+      ctx.fillText('SmartChemistry#21', 14, 12);
+      ctx.beginPath();
+      ctx.arc(165, 24, 14, 0, Math.PI * 2);
+      ctx.strokeStyle = '#7657f6';
+      ctx.stroke();
+      return c.toDataURL().slice(-64);
+    } catch { return ''; }
+  }
+  function audioRate() {
+    try {
+      const AC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+      if (!AC) return '';
+      const ctx = new AC(1, 1, 44100);
+      return String(ctx.sampleRate || '');
+    } catch { return ''; }
+  }
   async function hardwareDevice() {
     try {
       const nav = navigator;
       const scr = window.screen || {};
+      const w = Number(scr.width) || 0, h = Number(scr.height) || 0;
       const tz = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch { return ''; } })();
       const raw = [
-        nav.userAgent || '',
-        nav.platform || '',
-        nav.language || '',
-        (scr.width || 0) + 'x' + (scr.height || 0) + 'x' + (scr.colorDepth || 0),
+        osFamily(nav),
+        String(nav.platform || '').toLowerCase(),
+        Math.min(w, h) + 'x' + Math.max(w, h) + 'x' + (scr.colorDepth || 24),
         tz,
         String(nav.hardwareConcurrency || 0),
-        String(nav.maxTouchPoints || 0)
+        String(nav.deviceMemory || 0),
+        String(nav.maxTouchPoints || 0),
+        gpuInfo(),
+        audioRate(),
+        canvasSig()
       ].join('|');
-      const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('sc-dev-v1|' + raw));
+      const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('sc-dev-v2|' + raw));
       return [...new Uint8Array(buf)].slice(0, 16).map(b => b.toString(16).padStart(2, '0')).join('');
     } catch {
       return newDevice();
     }
   }
-  function legacy(k) { try { const v = localStorage.getItem(k); localStorage.removeItem(k); return v; } catch { return null; } }
   const ready = (async () => {
-    const oldToken = legacy('sc-token'), oldTheme = legacy('sc-theme');
-    if (oldToken) { await DB.put('kv', oldToken, 'token'); await Vault.put('token', oldToken); }
-    if (oldTheme) await DB.put('kv', oldTheme, 'theme');
-    let tok = await DB.get('kv', 'token');
-    if (!tok) {
-      const vt = await Vault.get('token');
-      if (vt && /^[a-f0-9]{64}$/.test(vt)) { tok = vt; await DB.put('kv', vt, 'token'); }
-    } else {
-      Vault.put('token', tok);
+    const validTok = v => typeof v === 'string' && /^[a-f0-9]{64}$/.test(v);
+    const validDev = v => typeof v === 'string' && /^[a-f0-9]{32}$/.test(v);
+    const [dbTok, vTok, lsTok] = await Promise.all([DB.get('kv', 'token'), Vault.get('token'), Promise.resolve(LS.get('sc-token'))]);
+    const tok = [dbTok, vTok, lsTok].find(validTok) || null;
+    if (tok) {
+      cache.token = tok;
+      await Promise.all([DB.put('kv', tok, 'token'), Vault.put('token', tok)]);
+      LS.set('sc-token', tok);
     }
-    cache.token = tok || null;
-    cache.theme = (await DB.get('kv', 'theme')) === 'light' ? 'light' : 'dark';
-    let device = await DB.get('kv', 'device');
-    if (typeof device !== 'string' || !/^[a-f0-9]{32}$/.test(device)) {
-      const vd = await Vault.get('device');
-      if (vd && /^[a-f0-9]{32}$/.test(vd)) device = vd;
-    }
-    if (typeof device === 'string' && /^[a-f0-9]{32}$/.test(device)) {
-      cache.device = device;
-      await DB.put('kv', device, 'device');
-      await Vault.put('device', device);
-    } else {
-      cache.device = await hardwareDevice();
-      await DB.put('kv', cache.device, 'device');
-      await Vault.put('device', cache.device);
-    }
-    const savedIdx = Number(await DB.get('kv', 'api-idx') ?? await Vault.get('api-idx'));
+    const dbTheme = await DB.get('kv', 'theme');
+    const lsTheme = LS.get('sc-theme');
+    cache.theme = (dbTheme || lsTheme) === 'light' ? 'light' : 'dark';
+    const [dbDev, vDev, lsDev] = await Promise.all([DB.get('kv', 'device'), Vault.get('device'), Promise.resolve(LS.get('sc-device'))]);
+    let device = [dbDev, vDev, lsDev].find(validDev) || '';
+    if (!device) device = await hardwareDevice();
+    cache.device = device;
+    await Promise.all([DB.put('kv', device, 'device'), Vault.put('device', device)]);
+    LS.set('sc-device', device);
+    const savedIdx = Number(await DB.get('kv', 'api-idx') ?? await Vault.get('api-idx') ?? LS.get('sc-api-idx'));
     if (Number.isInteger(savedIdx) && savedIdx >= 0 && savedIdx < APIS.length) cache.apiIdx = savedIdx;
     applyTheme(cache.theme);
   })();
@@ -152,7 +201,7 @@ const App = (() => {
       const t = root.dataset.theme === 'dark' ? 'light' : 'dark';
       applyTheme(t);
       cache.theme = t;
-      DB.put('kv', t, 'theme');
+      DB.put('kv', t, 'theme'); LS.set('sc-theme', t);
     }));
   }
   const messages = {
@@ -213,7 +262,7 @@ const App = (() => {
     if (!Number.isInteger(idx) || idx < 0 || idx >= APIS.length || idx === cache.apiIdx) return;
     cache.apiIdx = idx;
     DB.put('kv', idx, 'api-idx');
-    Vault.put('api-idx', String(idx));
+    Vault.put('api-idx', String(idx)); LS.set('sc-api-idx', String(idx));
   }
   function prepare(action) {
     const hit = proofs.get(action);
@@ -283,8 +332,8 @@ const App = (() => {
     busy(btn, on) { btn.disabled = on; btn.classList.toggle('loading', on); btn.setAttribute('aria-busy', String(on)); },
     ready,
     token: () => cache.token,
-    setToken: async t => { cache.token = t; await Promise.all([DB.put('kv', t, 'token'), Vault.put('token', t)]); },
-    clearToken: async () => { cache.token = null; await Promise.all([DB.del('kv', 'token'), Vault.del('token')]); }
+    setToken: async t => { cache.token = t; LS.set('sc-token', t); await Promise.all([DB.put('kv', t, 'token'), Vault.put('token', t)]); },
+    clearToken: async () => { cache.token = null; LS.del('sc-token'); await Promise.all([DB.del('kv', 'token'), Vault.del('token')]); }
   };
 })();
 const Pow = (() => {
