@@ -58,7 +58,7 @@ window.Community = (() => {
     return d && !Number.isNaN(d.getTime()) ? d.toLocaleString('ar-EG', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '';
   };
 
-  function compressImage(file, max = 1400) {
+  function compressImage(file, max = 1280) {
     return new Promise((resolve, reject) => {
       const url = URL.createObjectURL(file);
       const img = new Image();
@@ -67,9 +67,14 @@ window.Community = (() => {
         const c = document.createElement('canvas');
         c.width = Math.round(img.width * s);
         c.height = Math.round(img.height * s);
-        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        const g = c.getContext('2d');
+        g.fillStyle = '#ffffff';
+        g.fillRect(0, 0, c.width, c.height);
+        g.drawImage(img, 0, 0, c.width, c.height);
         URL.revokeObjectURL(url);
-        resolve(c.toDataURL('image/jpeg', 0.84));
+        let out = c.toDataURL('image/jpeg', 0.84);
+        if (out.length > 2600000) out = c.toDataURL('image/jpeg', 0.68);
+        resolve(out);
       };
       img.onerror = () => { URL.revokeObjectURL(url); reject(); };
       img.src = url;
@@ -184,22 +189,54 @@ window.Community = (() => {
     safeNote.textContent = 'صورتك الشخصية في أمان ومش بتظهر لما تنزل منشور أو تعمل تعليق.';
     rules.append(ul, safeNote);
 
-    const composer = el('form', 'comm-composer');
+    const trigger = el('button', 'comm-trigger');
+    trigger.type = 'button';
+    const trigIco = el('span', 'comm-trigger-ico');
+    trigIco.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
+    const trigTxt = el('span', 'comm-trigger-text', 'بماذا تفكر؟ إنشاء منشور…');
+    const trigTags = el('span', 'comm-trigger-tags');
+    ['سؤال', 'ملخص', 'استطلاع'].forEach(t => trigTags.append(el('small', '', t)));
+    trigger.append(trigIco, trigTxt, trigTags);
+
+    const modal = el('dialog', 'comm-modal');
+    modal.setAttribute('aria-labelledby', 'comm-modal-title');
+    const composer = el('form', 'comm-modal-form');
     composer.noValidate = true;
-    const compTitle = el('h3', 'comm-comp-title', 'انشر في المجتمع (بيظهر فورًا)');
-    const rowTop = el('div', 'comm-comp-top');
-    const catSelect = el('select', 'comm-select');
-    catSelect.id = 'comm-cat';
-    [['post', 'منشور عادي'], ['question', 'سؤال'], ['summary', 'ملخص'], ['poll', 'استطلاع رأي']].forEach(([v, l]) => catSelect.append(new Option(l, v)));
+
+    const mHead = el('div', 'comm-modal-head');
+    const mTitle = el('h3', '', 'إنشاء منشور جديد');
+    mTitle.id = 'comm-modal-title';
+    const mClose = el('button', 'icon-btn comm-modal-close', '×');
+    mClose.type = 'button';
+    mClose.setAttribute('aria-label', 'إغلاق');
+    mClose.addEventListener('click', () => modal.close());
+    mHead.append(mTitle, mClose);
+
+    const catRow = el('div', 'comm-modal-cats');
+    let chosenCat = 'post';
+    const catBtns = [];
+    [['post', 'منشور عادي'], ['question', 'سؤال'], ['summary', 'ملخص'], ['poll', 'استطلاع رأي']].forEach(([v, l]) => {
+      const b = el('button', 'chip' + (v === chosenCat ? ' active' : ''), l);
+      b.type = 'button';
+      b.dataset.val = v;
+      b.addEventListener('click', () => {
+        chosenCat = v;
+        catBtns.forEach(x => x.classList.toggle('active', x.dataset.val === chosenCat));
+        pollBox.hidden = chosenCat !== 'poll';
+        if (!pollBox.hidden) renderPollBuilder();
+      });
+      catBtns.push(b);
+      catRow.append(b);
+    });
+
     const hookInput = el('input', 'comm-hook-input');
     hookInput.id = 'comm-hook';
     hookInput.maxLength = 120;
     hookInput.placeholder = 'عنوان رئيسي HOOK (اختياري — بيظهر بخط أكبر)';
-    rowTop.append(catSelect, hookInput);
 
     const bodyInput = el('textarea', 'comm-body-input');
     bodyInput.id = 'comm-body';
-    bodyInput.rows = 3;
+    bodyInput.rows = 4;
     bodyInput.maxLength = 3000;
     bodyInput.placeholder = 'اكتب سؤالك أو ملخصك أو منشورك هنا…';
 
@@ -242,10 +279,6 @@ window.Community = (() => {
         pollBox.append(addBtn);
       }
     };
-    catSelect.addEventListener('change', () => {
-      pollBox.hidden = catSelect.value !== 'poll';
-      if (!pollBox.hidden) renderPollBuilder();
-    });
 
     const imgPreview = el('div', 'comm-img-preview');
     imgPreview.hidden = true;
@@ -271,13 +304,12 @@ window.Community = (() => {
         imgPreview.replaceChildren(previewImg, rmImg);
         imgPreview.hidden = false;
       } catch {
-        const fb = root.querySelector('#comm-post-fb');
-        fb.textContent = 'تعذر قراءة الصورة. اختار صورة تانية.';
-        fb.dataset.type = 'error';
-        fb.hidden = false;
+        postFb.textContent = 'تعذر قراءة الصورة. اختار صورة تانية.';
+        postFb.dataset.type = 'error';
+        postFb.hidden = false;
       }
     });
-    const submitBtn = el('button', 'btn primary', 'نشر في المجتمع');
+    const submitBtn = el('button', 'btn primary', 'نشر الآن');
     submitBtn.type = 'submit';
     compActions.append(fileInput, imgBtn, submitBtn);
 
@@ -285,11 +317,20 @@ window.Community = (() => {
     postFb.id = 'comm-post-fb';
     postFb.hidden = true;
 
-    composer.append(compTitle, rowTop, bodyInput, pollBox, imgPreview, postFb, compActions);
+    const modalSafe = el('small', 'muted', 'هيظهر باسمك فقط (بدون صورتك) — الصورة والمنشور بيتنشروا عند الضغط على «نشر الآن».');
+    composer.append(mHead, catRow, hookInput, bodyInput, pollBox, imgPreview, modalSafe, postFb, compActions);
+    modal.append(composer);
+    modal.addEventListener('click', e => { if (e.target === modal) modal.close(); });
+    trigger.addEventListener('click', () => {
+      postFb.hidden = true;
+      modal.showModal();
+      bodyInput.focus();
+    });
+
     composer.addEventListener('submit', async e => {
       e.preventDefault();
       postFb.hidden = true;
-      const category = catSelect.value;
+      const category = chosenCat;
       const hook = hookInput.value.trim();
       const body = bodyInput.value.trim();
       const poll = category === 'poll' ? pollOpts.map(x => x.trim()).filter(Boolean) : [];
@@ -302,8 +343,10 @@ window.Community = (() => {
         postFb.dataset.type = 'error'; postFb.hidden = false; return;
       }
       submitBtn.disabled = true;
+      submitBtn.textContent = imageB64 ? 'جاري رفع الصورة ونشر المنشور…' : 'جاري النشر…';
       const r = await ctx.api('communityPost', { token: ctx.token, category, hook, body, image: imageB64, poll });
       submitBtn.disabled = false;
+      submitBtn.textContent = 'نشر الآن';
       if (!r.ok) {
         if (!ctx.expired(r.code)) { postFb.textContent = ctx.message(r.code); postFb.dataset.type = 'error'; postFb.hidden = false; }
         return;
@@ -321,8 +364,9 @@ window.Community = (() => {
         if (firstNormal === -1) posts.push(r.post);
         else posts.splice(firstNormal, 0, r.post);
       }
-      postFb.textContent = 'تم نشر منشورك بنجاح!';
-      postFb.dataset.type = 'success'; postFb.hidden = false;
+      modal.close();
+      const fb = root.querySelector('#comm-feedback');
+      if (fb) { fb.textContent = 'تم نشر منشورك في المجتمع بنجاح!'; fb.dataset.type = 'success'; fb.hidden = false; setTimeout(() => { fb.hidden = true; }, 3500); }
       renderFeed();
     });
 
@@ -376,7 +420,7 @@ window.Community = (() => {
       observer.observe(moreWrap);
     }
 
-    root.replaceChildren(head, rules, composer, toolbar, fb, feed, moreWrap);
+    root.replaceChildren(head, rules, trigger, modal, toolbar, fb, feed, moreWrap);
   }
 
   async function toggleReaction(post, chosen) {

@@ -262,3 +262,19 @@ body.app::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:non
 .comm-lightbox { position: fixed; inset: 0; z-index: 999; background: rgba(5, 10, 20, .92); display: grid; place-items: center; padding: 24px; }
 .comm-lightbox img { max-width: 94vw; max-height: 90vh; object-fit: contain; border-radius: 14px; }
 .comm-lb-close { position: fixed; top: 18px; inset-inline-end: 18px; width: 42px; height: 42px; font-size: 1.5rem; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 50%; cursor: pointer; }
+
+.comm-trigger { width: 100%; display: flex; align-items: center; gap: 12px; padding: 14px 18px; margin-bottom: 16px; border-radius: var(--r-lg, 18px); border: 1px solid var(--line); background: var(--surface); color: var(--muted); cursor: pointer; font: inherit; text-align: right; transition: border-color .2s ease, background .2s ease, transform .15s ease; }
+.comm-trigger:hover { border-color: color-mix(in srgb, var(--accent) 55%, transparent); transform: translateY(-1px); }
+.comm-trigger-ico { width: 38px; height: 38px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); flex-shrink: 0; }
+.comm-trigger-ico svg { width: 18px; height: 18px; }
+.comm-trigger-text { flex: 1; font-size: .98rem; color: var(--ink); font-weight: 500; }
+.comm-trigger-tags { display: flex; gap: 6px; }
+.comm-trigger-tags small { padding: 4px 10px; border-radius: 999px; background: var(--bg); border: 1px solid var(--line); color: var(--muted); font-size: .78rem; }
+.comm-modal { border: 1px solid var(--line); border-radius: 20px; background: var(--surface); color: var(--ink); padding: 0; width: min(560px, calc(100vw - 24px)); max-height: 90vh; box-shadow: 0 24px 60px rgba(0, 0, 0, .45); }
+.comm-modal::backdrop { background: rgba(5, 10, 20, .72); backdrop-filter: blur(4px); }
+.comm-modal-form { padding: 20px; display: grid; gap: 12px; }
+.comm-modal-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; border-bottom: 1px solid var(--line); padding-bottom: 10px; }
+.comm-modal-head h3 { margin: 0; font-size: 1.1rem; }
+.comm-modal-close { width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--line); background: var(--bg); color: var(--ink); font-size: 1.3rem; cursor: pointer; display: grid; place-items: center; }
+.comm-modal-cats { display: flex; gap: 8px; flex-wrap: wrap; }
+@media (max-width: 640px) { .comm-trigger-tags { display: none; } }
