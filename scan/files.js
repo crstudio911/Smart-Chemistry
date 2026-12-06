@@ -1,5 +1,5 @@
 self.SC_FILES = {
- "version": "25",
+ "version": "27",
  "files": [
   "404/404.css",
   "404/404.html",
@@ -27,6 +27,7 @@ self.SC_FILES = {
   "login/login.js",
   "main/main.css",
   "main/main.html",
+  "main/community.js",
   "main/main.js",
   "main/player.js",
   "main/quiz.js",
@@ -49,7 +50,6 @@ self.SC_FILES = {
   "scan/files.json",
   "robots.txt",
   "sit/sitemap.xml",
-  "sitemap.xml",
   "sw.js"
  ]
 };

@@ -45,10 +45,10 @@ function route() {
   const link = [...links].find(l => labPage ? l.pathname.endsWith('/lab.html') : periodicPage ? l.pathname.endsWith('/periodic.html') : l.hash === section && l.pathname === location.pathname) || links[0];
   links.forEach(l => { const on = l === link; l.classList.toggle('active', on); if (on) l.setAttribute('aria-current', 'page'); else l.removeAttribute('aria-current'); });
   title.textContent = link.dataset.title;
-  for (const [panel, hash] of [['#profile-panel', '#profile'], ['#home-panel', '#main'], ['#courses-panel', '#courses'], ['#notes-panel', '#notes'], ['#wallet-panel', '#wallet'], ['#results-panel', '#results']]) { const p = $(panel); if (p) p.hidden = !user || link.hash !== hash || (hash === '#courses' && id === 'lecture'); }
+  for (const [panel, hash] of [['#profile-panel', '#profile'], ['#home-panel', '#main'], ['#courses-panel', '#courses'], ['#notes-panel', '#notes'], ['#community-panel', '#community'], ['#wallet-panel', '#wallet'], ['#results-panel', '#results']]) { const p = $(panel); if (p) p.hidden = !user || link.hash !== hash || (hash === '#courses' && id === 'lecture'); }
   if ($('#lecture-panel')) $('#lecture-panel').hidden = !user || id !== 'lecture';
   setSidebar(false);
-  if (mainPage && user) renderView();
+  if (mainPage && user) { renderView(); if (link.hash === '#community' && window.Community) window.Community.open({ el: $('#community-panel'), token, api: App.api, message: App.message, expired, DB, user }); }
   if (scrollTo && link.hash === '#courses') { const target = document.getElementById(scrollTo); scrollTo = ''; if (target) requestAnimationFrame(() => target.scrollIntoView({ block: 'start' })); }
 }
 window.addEventListener('hashchange', route);
