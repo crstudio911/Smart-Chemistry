@@ -1,4 +1,4 @@
-const CACHE = 'sc-offline-25';
+const CACHE = 'sc-offline-27';
 const FONTS = 'sc-fonts-2';
 const FILES = ['404/dis.html', '404/secured.html', '404/time.html', '404/err.html', '404/update.html', '404/404.html', '404/404.css', '404/404.js', 'one.css', 'one.js', 'img/logo.png'];
 const at = path => new URL(path, self.registration.scope).href;
