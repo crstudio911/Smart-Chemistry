@@ -278,3 +278,8 @@ body.app::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:non
 .comm-modal-close { width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--line); background: var(--bg); color: var(--ink); font-size: 1.3rem; cursor: pointer; display: grid; place-items: center; }
 .comm-modal-cats { display: flex; gap: 8px; flex-wrap: wrap; }
 @media (max-width: 640px) { .comm-trigger-tags { display: none; } }
+
+.comm-author-row, .comm-c-author { display: flex; align-items: center; gap: 10px; }
+.comm-avatar { width: 34px; height: 34px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: .92rem; background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); flex-shrink: 0; }
+.comm-comment .comm-avatar { width: 26px; height: 26px; font-size: .78rem; }
+.comm-card.no-anim { animation: none; }

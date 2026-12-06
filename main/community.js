@@ -53,9 +53,23 @@ window.Community = (() => {
     span.innerHTML = r.svg;
     return span;
   };
+  const fullTime = v => {
+    const d = v ? new Date(v) : null;
+    return d && !Number.isNaN(d.getTime()) ? d.toLocaleString('ar-EG', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
+  };
   const fmtTime = v => {
     const d = v ? new Date(v) : null;
-    return d && !Number.isNaN(d.getTime()) ? d.toLocaleString('ar-EG', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '';
+    if (!d || Number.isNaN(d.getTime())) return '';
+    const diff = Math.floor((Date.now() - d.getTime()) / 1000);
+    if (diff < 60) return 'الآن';
+    if (diff < 3600) return `منذ ${Math.floor(diff / 60)} د`;
+    if (diff < 86400) return `منذ ${Math.floor(diff / 3600)} س`;
+    if (diff < 172800) return 'أمس';
+    return d.toLocaleString('ar-EG', { day: 'numeric', month: 'short' });
+  };
+  const nameBadge = name => {
+    const letter = Array.from(String(name || 'ط').trim())[0] || 'ط';
+    return el('span', 'comm-avatar', letter);
   };
 
   function compressImage(file, max = 1280) {
@@ -148,7 +162,7 @@ window.Community = (() => {
       posts = incomingPosts;
       comments = incomingComments;
       loaded = true;
-      renderFeed();
+      renderFeed(true);
     } else {
       const seenP = new Set(posts.map(p => p.id));
       const added = incomingPosts.filter(p => !seenP.has(p.id));
@@ -293,6 +307,7 @@ window.Community = (() => {
     fileInput.addEventListener('change', async () => {
       const f = fileInput.files && fileInput.files[0];
       if (!f) return;
+      if (f.size > 15 * 1024 * 1024) { postFb.textContent = 'حجم الصورة كبير جدًا (الحد الأقصى 15 ميجا).'; postFb.dataset.type = 'error'; postFb.hidden = false; return; }
       try {
         const dataUrl = await compressImage(f);
         imageB64 = dataUrl.split(',')[1] || '';
@@ -519,7 +534,11 @@ window.Community = (() => {
   function renderCommentNode(c, post, isReply = false) {
     const item = el('div', 'comm-comment' + (isReply ? ' reply' : ''));
     const top = el('div', 'comm-comment-head');
-    top.append(el('strong', '', c.authorName), el('small', 'muted', fmtTime(c.createdAt)));
+    const cAuthor = el('div', 'comm-c-author');
+    cAuthor.append(nameBadge(c.authorName), el('strong', '', c.authorName));
+    const ctEl = el('small', 'muted', fmtTime(c.createdAt));
+    ctEl.title = fullTime(c.createdAt);
+    top.append(cAuthor, ctEl);
     const text = el('p', 'comm-comment-body', c.body);
     const actions = el('div', 'comm-comment-actions');
     const loved = localCloves.get(c.id) === true;
@@ -580,12 +599,16 @@ window.Community = (() => {
     return item;
   }
 
-  function buildPostCard(post, staggerIdx = 0) {
-    const card = el('article', 'comm-card' + (post.priority === 'important' ? ' important' : ''));
-    card.style.animationDelay = Math.min(staggerIdx * 45, 360) + 'ms';
+  function buildPostCard(post, staggerIdx = 0, animate = true) {
+    const card = el('article', 'comm-card' + (post.priority === 'important' ? ' important' : '') + (animate ? '' : ' no-anim'));
+    if (animate) card.style.animationDelay = Math.min(staggerIdx * 45, 360) + 'ms';
     const meta = el('div', 'comm-card-head');
-    const author = el('div', 'comm-author');
-    author.append(el('strong', '', post.authorName), el('small', 'muted', fmtTime(post.createdAt)));
+    const author = el('div', 'comm-author-row');
+    const aMeta = el('div', 'comm-author');
+    const tEl = el('small', 'muted', fmtTime(post.createdAt));
+    tEl.title = fullTime(post.createdAt);
+    aMeta.append(el('strong', '', post.authorName), tEl);
+    author.append(nameBadge(post.authorName), aMeta);
     const badges = el('div', 'comm-badges');
     if (post.priority === 'important') badges.append(el('span', 'badge comm-badge-imp', 'مهم'));
     badges.append(el('span', 'badge', CAT_LABEL[post.category] || 'منشور'));
@@ -722,7 +745,7 @@ window.Community = (() => {
     requestAnimationFrame(step);
   }
 
-  function renderFeed() {
+  function renderFeed(animate = false) {
     const feed = ctx?.el?.querySelector('#comm-feed');
     if (!feed) return;
     if (loading) {
@@ -735,8 +758,12 @@ window.Community = (() => {
       updateLoadMore();
       return;
     }
-    feed.replaceChildren();
-    appendPostsProgressive(posts);
+    if (animate) {
+      feed.replaceChildren();
+      appendPostsProgressive(posts);
+    } else {
+      feed.replaceChildren(...posts.map((p, i) => buildPostCard(p, i, false)));
+    }
     updateLoadMore();
   }
 

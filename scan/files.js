@@ -1,5 +1,5 @@
 self.SC_FILES = {
- "version": "27",
+ "version": "28",
  "files": [
   "404/404.css",
   "404/404.html",
